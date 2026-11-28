@@ -6,7 +6,8 @@ import '@fontsource-variable/inter'
 import '@fontsource/league-spartan/latin-700.css'
 import './index.css'
 import App from './App.tsx'
-import { NOMBRE_APP } from './lib/edicion'
+import { EDICION, NOMBRE_APP } from './lib/edicion'
+import { esAppInstalada, recargarAlVolver } from './lib/appInstalada'
 
 document.title = NOMBRE_APP
 
@@ -15,3 +16,13 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// App instalable (edición personal): el service worker (public/sw.js) deja abrir
+// la app sin conexión y guarda los JS/CSS. Solo en producción: en `npm run dev`
+// guardaría archivos que cambian a cada rato.
+if (import.meta.env.PROD && EDICION === 'personal' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+  if (esAppInstalada()) recargarAlVolver()
+}

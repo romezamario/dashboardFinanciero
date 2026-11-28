@@ -269,6 +269,19 @@ last app day; average sleep/readiness/activity score, last VO2 máx. and cardiov
 (series-1/2/3, dashed 70); Oura day-stress days per month stacked (recuperado series-1 / normal muted / estresante series-2); weekly VO2 máx. and
 cardiovascular-age step lines. Kept apart from our own `puntuaciones.ts` scores on purpose (different models).
 
+**Installable app, personal edition (2026-11-28, Mario: "transformar la página en una aplicación movil … con la función de
+agregar a inicio de pantalla")**: `vite.config.ts`'s `appPersonal` plugin adds (only when NOT producto) the manifest
+`public/app/manifest.webmanifest` ("Mi dashboard", standalone, start_url `/`), icons in `public/app/` (blue bars on `--series-1`;
+`icono.svg` is the source, also copied to `public/favicon.svg`; PNGs 180 apple-touch / 192 / 512 / 512 maskable rendered from it with
+Playwright), `apple-mobile-web-app-*` metas (status bar `default`, so no safe-area padding is needed) and `theme-color` per scheme.
+**The manifest link carries `crossorigin="use-credentials"`**: the site is behind Cloudflare Access and a manifest fetched without
+the Access cookie gets the login redirect instead of the JSON. `public/sw.js` (registered by `main.tsx` in production, personal only):
+navigations network-first with the last `/` as offline fallback, `/assets/*` cache-first (hashed, capped at 120); never touches
+`/api`, `/viajes`, `/macro.json` or other origins, and never caches redirects/non-OK (an expired Access session passes through to its
+login). Bump its `VERSION` to drop old caches. Installed (standalone) there is no reload button, so `lib/appInstalada.ts` (tested)
+reloads the app when it comes back after ≥ 30 min in the background (hash + sessionStorage keep the espacio/tab). Checked in
+Playwright (iPhone 13 viewport): manifest loads, SW active, offline reload opens the app. Not yet on a real iPhone.
+
 **Subprojects publish as espacios (2026-11-08, Mario: Trading automatizado, OURA and Viajes "son otros proyectos que
 estarán trabajándose en paralelo, pero publicarán en la misma página")**: each subproject owns ONE folder,
 `frontend/src/espacios/<id>/`, and nothing else in the shell has to change to add it. Contract:

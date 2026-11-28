@@ -91,9 +91,41 @@ function marcaProducto(edicion: string | undefined): Plugin {
   }
 }
 
+// Edición personal como app instalable (2026-11-28, Mario: "que se pueda seguir
+// consultando desde el celular con la función de agregar a inicio de pantalla"):
+// manifest, íconos y las etiquetas que Safari de iPhone lee al "Agregar a
+// inicio". El manifest va con crossorigin="use-credentials": el sitio está
+// detrás de Cloudflare Access, y sin la cookie de Access el navegador recibiría
+// la redirección al login en vez del JSON. Ordena tu Lana tiene los suyos (arriba).
+function appPersonal(edicion: string | undefined): Plugin {
+  return {
+    name: 'app-personal',
+    transformIndexHtml(html) {
+      if (edicion === 'producto') return html
+      const cabeza = [
+        '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f9f7" />',
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d" />',
+        '<link rel="manifest" href="/app/manifest.webmanifest" crossorigin="use-credentials" />',
+        '<link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />',
+        '<meta name="apple-mobile-web-app-capable" content="yes" />',
+        '<meta name="mobile-web-app-capable" content="yes" />',
+        '<meta name="apple-mobile-web-app-title" content="Mi dashboard" />',
+        '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+      ].join('\n    ')
+      return html.replace('<title>Mi dashboard</title>', `<title>Mi dashboard</title>\n    ${cabeza}`)
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), apiLocal(), marcaProducto(loadEnv(mode, process.cwd(), 'VITE_').VITE_EDICION)],
+  plugins: [
+    react(),
+    tailwindcss(),
+    apiLocal(),
+    marcaProducto(loadEnv(mode, process.cwd(), 'VITE_').VITE_EDICION),
+    appPersonal(loadEnv(mode, process.cwd(), 'VITE_').VITE_EDICION),
+  ],
   build: {
     rollupOptions: {
       output: {
