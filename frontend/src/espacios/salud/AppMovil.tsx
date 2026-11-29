@@ -116,7 +116,7 @@ export function MarcoSalud({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-4 px-4 pb-28 pt-1 sm:space-y-6 sm:p-6">
+      <main className="mx-auto max-w-5xl space-y-4 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-1 sm:space-y-6 sm:p-6">
         <div className="sm:hidden">
           <h1 className="text-3xl font-bold tracking-tight" style={{ color: "var(--text-primary)" }}>
             Salud
@@ -141,7 +141,7 @@ export function BarraInferior({ pestana, onGrupo }: { pestana: Pestana; onGrupo:
         backdropFilter: "saturate(180%) blur(16px)",
         WebkitBackdropFilter: "saturate(180%) blur(16px)",
         borderTop: "1px solid var(--border)",
-        paddingBottom: "env(safe-area-inset-bottom)",
+        paddingBottom: "max(env(safe-area-inset-bottom), 6px)",
       }}
     >
       <div className="mx-auto grid max-w-md grid-cols-5">

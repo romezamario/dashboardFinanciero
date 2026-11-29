@@ -273,7 +273,7 @@ cardiovascular-age step lines. Kept apart from our own `puntuaciones.ts` scores 
 agregar a inicio de pantalla")**: `vite.config.ts`'s `appPersonal` plugin adds (only when NOT producto) the manifest
 `public/app/manifest.webmanifest` ("Mi dashboard", standalone, start_url `/`), icons in `public/app/` (blue bars on `--series-1`;
 `icono.svg` is the source, also copied to `public/favicon.svg`; PNGs 180 apple-touch / 192 / 512 / 512 maskable rendered from it with
-Playwright), `apple-mobile-web-app-*` metas (status bar `default`, so no safe-area padding is needed) and `theme-color` per scheme.
+Playwright), `apple-mobile-web-app-*` metas (status bar `default`; the viewport meta has `viewport-fit=cover` so `env(safe-area-inset-bottom)` is real — without it it was 0 and Salud's bottom tab bar sat on the iPhone home indicator, where tapping it switched apps, Mario 2026-11-29) and `theme-color` per scheme.
 **The manifest link carries `crossorigin="use-credentials"`**: the site is behind Cloudflare Access and a manifest fetched without
 the Access cookie gets the login redirect instead of the JSON. `public/sw.js` (registered by `main.tsx` in production, personal only):
 navigations network-first with the last `/` as offline fallback, `/assets/*` cache-first (hashed, capped at 120); never touches
