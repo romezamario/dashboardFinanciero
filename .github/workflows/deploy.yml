@@ -71,6 +71,8 @@ jobs:
         run: bash .github/scripts/preparar-dashboard-personal.sh
 
       # Secretos de Trading: si están como secretos de GitHub, se cargan al proyecto.
+      # Las llaves de Alpaca NO van aquí: el repo trading-agent las pone él mismo en
+      # dashboard-personal (workflow "Llaves de Alpaca en el dashboard"), como GestionViajes.
       - name: Secretos de Trading en dashboard-personal
         if: steps.personal.outcome == 'success'
         continue-on-error: true
@@ -81,12 +83,10 @@ jobs:
           # GitHub no deja que un secreto empiece con GITHUB_, así que en GitHub se
           # llama TOKEN_AGENTE; en Cloudflare Pages sigue siendo GITHUB_TOKEN_AGENTE.
           GITHUB_TOKEN_AGENTE: ${{ secrets.TOKEN_AGENTE }}
-          ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
-          ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
           # Invitados que también entran a /viajes/ (ver y editar), separados por coma.
           CORREOS_VIAJES: ${{ secrets.CORREOS_VIAJES }}
         run: |
-          for nombre in GITHUB_TOKEN_AGENTE ALPACA_API_KEY_ID ALPACA_API_SECRET_KEY CORREOS_VIAJES; do
+          for nombre in GITHUB_TOKEN_AGENTE CORREOS_VIAJES; do
             if [ -n "${!nombre}" ]; then
               printf '%s' "${!nombre}" | npx --yes wrangler@4 pages secret put "$nombre" --project-name=dashboard-personal >/dev/null && echo "✓ $nombre"
             else
