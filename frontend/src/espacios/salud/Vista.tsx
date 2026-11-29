@@ -10,7 +10,8 @@ import {
   type DiaSalud,
   type LecturaBateria,
 } from "./salud";
-import { MarcoEspacio } from "../../components/MarcoEspacio";
+import { BarraInferior, JalarParaActualizar, MarcoSalud, SubPestanas } from "./AppMovil";
+import { PESTANAS, pestanaAlTocarGrupo, grupoDe, type Grupo, type Pestana } from "./navegacion";
 import { Segmentado } from "../../components/Segmentado";
 import type { PropsEspacio } from "../../lib/espacios";
 import {
@@ -49,19 +50,6 @@ const PERIODOS = [
   { dias: 100000, texto: "Todo" },
 ] as const;
 
-type Pestana = "hoy" | "semana" | "sueno-noche" | "sueno" | "corazon" | "temperatura" | "actividad" | "relaciones" | "viajes" | "colector";
-const PESTANAS: { id: Pestana; etiqueta: string }[] = [
-  { id: "hoy", etiqueta: "Hoy" },
-  { id: "semana", etiqueta: "Semana" },
-  { id: "sueno-noche", etiqueta: "Noche" },
-  { id: "sueno", etiqueta: "Sueño" },
-  { id: "corazon", etiqueta: "Corazón y estrés" },
-  { id: "temperatura", etiqueta: "Temperatura y respiración" },
-  { id: "actividad", etiqueta: "Actividad" },
-  { id: "relaciones", etiqueta: "Relaciones" },
-  { id: "viajes", etiqueta: "Viajes" },
-  { id: "colector", etiqueta: "Colector" },
-];
 const CLAVE_PESTANA = "salud:pestana";
 function pestanaGuardada(): Pestana {
   try {
@@ -103,8 +91,13 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
   const [zonas, setZonas] = useState<LecturaZona[]>([]);
   const [intentoViajes, setIntentoViajes] = useState(0);
   const hoy = hoyIso();
+  const [actualizando, setActualizando] = useState(false);
+  // Última vista abierta de cada grupo de la barra inferior (celular).
+  const [ultimas, setUltimas] = useState<Partial<Record<Grupo, Pestana>>>({});
   const cambiarPestana = (p: Pestana) => {
+    if (p !== pestana) window.scrollTo({ top: 0 });
     setPestana(p);
+    setUltimas((u) => ({ ...u, [grupoDe(p).id]: p }));
     try {
       sessionStorage.setItem(CLAVE_PESTANA, p);
     } catch {
@@ -124,7 +117,8 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
         setUltimaSubida(s);
         setSubidaVieja(!!s && Date.now() - new Date(s).getTime() > HORAS_SUBIDA_VIEJA * 3600 * 1000);
       })
-      .catch((e) => vigente && setError(mensajeErrorSalud(e)));
+      .catch((e) => vigente && setError(mensajeErrorSalud(e)))
+      .finally(() => vigente && setActualizando(false));
     return () => {
       vigente = false;
     };
@@ -179,10 +173,9 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
   const cargandoDetalle = !!fechaLigera && !(fechaLigera in completas);
 
   return (
-    <MarcoEspacio
-      titulo="Salud"
+    <MarcoSalud
       onIrAInicio={onIrAInicio}
-      acciones={
+      subtitulo={
         ultimaSubida && (
           // También en teléfonos (auditoría A4): es la única pista de que la
           // laptop dejó de subir. Sin franja de aviso: solo ⚠ si pasan 6 h.
@@ -192,7 +185,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             title={subidaVieja ? "La laptop lleva más de 6 h sin subir datos del anillo." : undefined}
           >
             {subidaVieja && "⚠ "}
-            <span className="hidden sm:inline">Última subida: </span>
+            Última subida:{" "}
             {new Date(ultimaSubida).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
           </span>
         )
@@ -226,12 +219,13 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
           </Vacio>
         ) : (
           <>
-            <div className="sin-barra -mx-1 overflow-x-auto whitespace-nowrap px-1">
+            <div className="sin-barra -mx-1 hidden overflow-x-auto whitespace-nowrap px-1 sm:block">
               <Segmentado opciones={PESTANAS} valor={pestana} onCambiar={cambiarPestana} />
             </div>
+            <SubPestanas pestana={pestana} onCambiar={cambiarPestana} />
 
             {pestana !== "hoy" && pestana !== "sueno-noche" && pestana !== "semana" && pestana !== "relaciones" && pestana !== "viajes" && pestana !== "colector" && (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Periodo de las tendencias">
+              <div className="sin-barra -mx-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Periodo de las tendencias">
                 <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
                   Tendencias:
                 </span>
@@ -397,6 +391,15 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             )}
           </>
         )}
-    </MarcoEspacio>
+      <JalarParaActualizar
+        actualizando={actualizando}
+        onActualizar={() => {
+          setActualizando(true);
+          setIntento((n) => n + 1);
+          setIntentoViajes((n) => n + 1);
+        }}
+      />
+      {dias && dias.length > 0 && <BarraInferior pestana={pestana} onGrupo={(g) => cambiarPestana(pestanaAlTocarGrupo(g, pestana, ultimas))} />}
+    </MarcoSalud>
   );
 }

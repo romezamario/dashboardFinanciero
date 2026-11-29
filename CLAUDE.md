@@ -282,6 +282,16 @@ login). Bump its `VERSION` to drop old caches. Installed (standalone) there is n
 reloads the app when it comes back after ≥ 30 min in the background (hash + sessionStorage keep the espacio/tab). Checked in
 Playwright (iPhone 13 viewport): manifest loads, SW active, offline reload opens the app. Not yet on a real iPhone.
 
+**Salud looks like a phone app (2026-11-29, Mario: "a la sección de salud dale el look and feel de una aplicación móvil")**:
+below 640 px only (sm+ unchanged, checked at 1280): `espacios/salud/AppMovil.tsx` — `MarcoSalud` replaces `MarcoEspacio` for this espacio
+(phone: sticky translucent bar "‹ Inicio" / title that appears on scroll / theme, iOS-style large title "Salud" + last upload; sm+: the same
+header as `MarcoEspacio`), `BarraInferior` (fixed tab bar, 5 groups with icons: Hoy · Sueño · Corazón · Actividad · Más), `SubPestanas`
+(segmented control with the group's views) and `JalarParaActualizar` (pull to refresh at the top: re-reads days, battery, collector, trips).
+The 10 pestañas and their grouping live in `navegacion.ts` (tested): Hoy = Hoy+Semana, Sueño = Noche+Tendencias, Corazón =
+Corazón y estrés+Temp. y respiración, Actividad, Más = Relaciones+Viajes+Colector; a group reopens its last view. `Panel` is rounded-2xl
+with a bigger dark title on phones. A new Salud pestaña must be added to a group in `navegacion.ts`. Checked in Playwright with mocked
+Supabase (iPhone 13 light/dark, no overflow).
+
 **Subprojects publish as espacios (2026-11-08, Mario: Trading automatizado, OURA and Viajes "son otros proyectos que
 estarán trabajándose en paralelo, pero publicarán en la misma página")**: each subproject owns ONE folder,
 `frontend/src/espacios/<id>/`, and nothing else in the shell has to change to add it. Contract:

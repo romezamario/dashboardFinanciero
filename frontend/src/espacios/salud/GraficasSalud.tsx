@@ -57,9 +57,9 @@ const ejeHoras = (m: number) => `${Math.round(m / 60)} h`;
 
 export function Panel({ titulo, nota, children, acciones }: { titulo: string; nota?: string; children: ReactNode; acciones?: ReactNode }) {
   return (
-    <section className="tarjeta rounded-lg p-4">
+    <section className="tarjeta rounded-2xl p-4 sm:rounded-lg">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+        <h3 className="text-sm font-semibold text-[color:var(--text-primary)] sm:text-xs sm:font-medium sm:text-[color:var(--text-secondary)]">
           {titulo}
         </h3>
         {acciones}
