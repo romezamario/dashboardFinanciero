@@ -35,7 +35,9 @@ export function recargarAlVolver(): void {
 // ruta /salud/ sirve el mismo index.html (Cloudflare Pages lo da para cualquier
 // ruta sin archivo), pero con su propio manifiesto (start_url y scope
 // /salud/), icono y nombre, así "Agregar a inicio" desde ahí crea la app
-// "Salud", que abre directo en ese espacio.
+// "Salud", que abre directo en ese espacio. OJO: Safari lee el manifiesto al
+// cargar el HTML, así que vite.config.ts genera dist/salud/index.html con el
+// de Salud ya puesto; el cambio con JS de aquí abajo solo cubre el resto.
 
 export interface AppDeEspacio {
   /** Prefijo de ruta, también el start_url/scope de su manifiesto. */
@@ -81,6 +83,7 @@ export function prepararAppDeEspacio(): void {
   document.querySelector('link[rel="manifest"]')?.setAttribute("href", app.manifiesto);
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", app.iconoApple);
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", app.nombre);
+  document.title = app.nombre;
 }
 
 /** El iPhone pide el icono de "Agregar a inicio" sin la cookie de Cloudflare

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
 import { traducirErrorAuth } from "../lib/cuentaUsuario";
+import { appDeRuta } from "../lib/appInstalada";
 import { Aviso, BotonEnviar, Campo, EnlaceCuenta, PantallaCuenta } from "./FormularioCuenta";
 
 /** `producto`: FinanzasPersonales, con los enlaces de registro y recuperación;
@@ -43,8 +44,13 @@ export function Login({ producto = false, mensajeInicial }: { producto?: boolean
     }
   }
 
+  // En la app "Salud" (/salud/) el login lleva su nombre; al entrar abre Salud.
+  const app = producto ? undefined : appDeRuta(window.location.pathname);
   return (
-    <PantallaCuenta subtitulo="Inicia sesión para ver tus transacciones." onEnviar={iniciarSesion} flotante={producto}>
+    <PantallaCuenta
+      titulo={app?.nombre}
+      subtitulo={app ? `Inicia sesión una vez en esta app para ver tu ${app.nombre.toLowerCase()}.` : "Inicia sesión para ver tus transacciones."}
+      onEnviar={iniciarSesion} flotante={producto}>
       <Campo etiqueta="Correo" tipo="email" valor={email} onCambiar={setEmail} autoComplete="email" autoFocus={producto} />
       <Campo
         etiqueta="Contraseña"

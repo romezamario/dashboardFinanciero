@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
@@ -113,6 +115,22 @@ function appPersonal(edicion: string | undefined): Plugin {
         '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
       ].join('\n    ')
       return html.replace('<title>Mi dashboard</title>', `<title>Mi dashboard</title>\n    ${cabeza}`)
+    },
+    // App "Salud" para la pantalla de inicio (2026-11-29): su propio
+    // salud/index.html con el manifiesto de Salud desde el HTML. Safari lee
+    // el manifiesto (y su start_url) al cargar la página; cambiarlo después
+    // con JS no basta: la app quedaba con start_url "/" y abría el inicio.
+    writeBundle(opciones) {
+      if (edicion === 'producto' || !opciones.dir) return
+      const indice = path.join(opciones.dir, 'index.html')
+      if (!fs.existsSync(indice)) return
+      const html = fs.readFileSync(indice, 'utf8')
+        .replace('/app/manifest.webmanifest', '/app/salud.webmanifest')
+        .replace('/app/apple-touch-icon.png', '/app/salud-apple-touch-icon.png')
+        .replace('content="Mi dashboard"', 'content="Salud"')
+        .replace('<title>Mi dashboard</title>', '<title>Salud</title>')
+      fs.mkdirSync(path.join(opciones.dir, 'salud'), { recursive: true })
+      fs.writeFileSync(path.join(opciones.dir, 'salud', 'index.html'), html)
     },
   }
 }

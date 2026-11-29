@@ -13,11 +13,14 @@ const estiloEntrada = {
 };
 
 export function PantallaCuenta({
+  titulo,
   subtitulo,
   onEnviar,
   children,
   flotante = false,
 }: {
+  /** Título en lugar del nombre de la app (p. ej. "Salud" en la app /salud/). */
+  titulo?: string;
   subtitulo: string;
   onEnviar?: (e: React.FormEvent) => void;
   children: ReactNode;
@@ -44,7 +47,7 @@ export function PantallaCuenta({
     >
       <form onSubmit={onEnviar ?? ((e) => e.preventDefault())} className="w-full max-w-sm rounded-lg p-6 tarjeta">
         <h1 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
-          {EDICION === "producto" ? <LogoMarca halo="var(--surface-1)" /> : NOMBRE_APP}
+          {EDICION === "producto" ? <LogoMarca halo="var(--surface-1)" /> : (titulo ?? NOMBRE_APP)}
         </h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
           {subtitulo}

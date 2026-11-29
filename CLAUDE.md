@@ -292,7 +292,7 @@ Corazón y estrés+Temp. y respiración, Actividad, Más = Relaciones+Viajes+Col
 with a bigger dark title on phones. A new Salud pestaña must be added to a group in `navegacion.ts`. Checked in Playwright with mocked
 Supabase (iPhone 13 light/dark, no overflow).
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
-like Viajes at /viajes/)**: `/salud/` serves the same index.html (Pages SPA fallback); `main.tsx` calls `prepararAppDeEspacio`
+like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the
 manifest link to `public/app/salud.webmanifest` (id/start_url/scope `/salud/`), the apple-touch-icon (heart + pulse,
 `salud.svg` → PNGs) and `apple-mobile-web-app-title` "Salud". "‹ Inicio" inside it shows the home page (hash `#`); reopening the
