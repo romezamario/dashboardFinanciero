@@ -78,7 +78,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN_AGENTE: ${{ secrets.GITHUB_TOKEN_AGENTE }}
+          # GitHub no deja que un secreto empiece con GITHUB_, así que en GitHub se
+          # llama TOKEN_AGENTE; en Cloudflare Pages sigue siendo GITHUB_TOKEN_AGENTE.
+          GITHUB_TOKEN_AGENTE: ${{ secrets.TOKEN_AGENTE }}
           ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
           ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
           # Invitados que también entran a /viajes/ (ver y editar), separados por coma.
@@ -88,7 +90,7 @@ jobs:
             if [ -n "${!nombre}" ]; then
               printf '%s' "${!nombre}" | npx --yes wrangler@4 pages secret put "$nombre" --project-name=dashboard-personal >/dev/null && echo "✓ $nombre"
             else
-              echo "::notice::Falta el secreto de GitHub $nombre (Trading no lo tendrá en dashboard-personal)."
+              echo "::notice::Falta el secreto de GitHub ${nombre#GITHUB_} (Trading no lo tendrá en dashboard-personal)."
             fi
           done
 
