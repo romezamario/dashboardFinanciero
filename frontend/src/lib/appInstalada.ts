@@ -29,3 +29,56 @@ export function recargarAlVolver(): void {
     }
   });
 }
+
+// Apps propias por espacio (2026-11-29, Mario: "agregarlo directamente para la
+// sección de salud como aplicación de inicio", como Viajes en /viajes/): la
+// ruta /salud/ sirve el mismo index.html (Cloudflare Pages lo da para cualquier
+// ruta sin archivo), pero con su propio manifiesto (start_url y scope
+// /salud/), icono y nombre, así "Agregar a inicio" desde ahí crea la app
+// "Salud", que abre directo en ese espacio.
+
+export interface AppDeEspacio {
+  /** Prefijo de ruta, también el start_url/scope de su manifiesto. */
+  ruta: string;
+  /** Espacio que abre (hash #<espacio>). */
+  espacio: string;
+  nombre: string;
+  manifiesto: string;
+  iconoApple: string;
+}
+
+export const APPS_DE_ESPACIO: readonly AppDeEspacio[] = [
+  {
+    ruta: "/salud/",
+    espacio: "salud",
+    nombre: "Salud",
+    manifiesto: "/app/salud.webmanifest",
+    iconoApple: "/app/salud-apple-touch-icon.png",
+  },
+];
+
+/** La app de espacio que toca a esta ruta ("/salud" o "/salud/…"). */
+export function appDeRuta(pathname: string, apps: readonly AppDeEspacio[] = APPS_DE_ESPACIO): AppDeEspacio | undefined {
+  const ruta = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  return apps.find((a) => ruta.startsWith(a.ruta));
+}
+
+/** Hash con el que debe arrancar: sin hash, el espacio de la app; con hash
+ * (p. ej. "‹ Inicio" lo dejó en "#"), se respeta solo si no está vacío. */
+export function hashDeArranque(app: AppDeEspacio, hash: string): string {
+  return hash === "" || hash === "#" ? `#${app.espacio}` : hash;
+}
+
+/** Cambia manifiesto, icono y nombre de la página por los de la app de la ruta
+ * actual, antes de que el usuario toque "Agregar a inicio". */
+export function prepararAppDeEspacio(): void {
+  const app = appDeRuta(window.location.pathname);
+  if (!app) return;
+  const hash = hashDeArranque(app, window.location.hash);
+  if (hash !== window.location.hash) {
+    history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+  }
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", app.manifiesto);
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", app.iconoApple);
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", app.nombre);
+}

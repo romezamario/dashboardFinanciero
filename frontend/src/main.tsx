@@ -7,9 +7,11 @@ import '@fontsource/league-spartan/latin-700.css'
 import './index.css'
 import App from './App.tsx'
 import { EDICION, NOMBRE_APP } from './lib/edicion'
-import { esAppInstalada, recargarAlVolver } from './lib/appInstalada'
+import { esAppInstalada, prepararAppDeEspacio, recargarAlVolver } from './lib/appInstalada'
 
 document.title = NOMBRE_APP
+// /salud/ = la app "Salud" para la pantalla de inicio (su propio manifiesto).
+if (EDICION === 'personal') prepararAppDeEspacio()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

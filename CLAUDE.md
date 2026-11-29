@@ -291,6 +291,12 @@ The 10 pestañas and their grouping live in `navegacion.ts` (tested): Hoy = Hoy+
 Corazón y estrés+Temp. y respiración, Actividad, Más = Relaciones+Viajes+Colector; a group reopens its last view. `Panel` is rounded-2xl
 with a bigger dark title on phones. A new Salud pestaña must be added to a group in `navegacion.ts`. Checked in Playwright with mocked
 Supabase (iPhone 13 light/dark, no overflow).
+**Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
+like Viajes at /viajes/)**: `/salud/` serves the same index.html (Pages SPA fallback); `main.tsx` calls `prepararAppDeEspacio`
+(`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the
+manifest link to `public/app/salud.webmanifest` (id/start_url/scope `/salud/`), the apple-touch-icon (heart + pulse,
+`salud.svg` → PNGs) and `apple-mobile-web-app-title` "Salud". "‹ Inicio" inside it shows the home page (hash `#`); reopening the
+app goes back to Salud. To add another espacio app, add an entry there plus its manifest/icons.
 
 **Subprojects publish as espacios (2026-11-08, Mario: Trading automatizado, OURA and Viajes "son otros proyectos que
 estarán trabajándose en paralelo, pero publicarán en la misma página")**: each subproject owns ONE folder,
