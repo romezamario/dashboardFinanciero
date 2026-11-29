@@ -3,6 +3,7 @@
 // en ejercicio.ts; los datos los arma el colector de la laptop.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DISPARO_TOOLTIP } from "./experiencia";
 import type { DiaSalud } from "./salud";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { EJE, fechaCorta, horasMin } from "./formatoSalud";
@@ -275,7 +276,7 @@ export function EjercicioSalud({ dias, historia = dias }: { dias: readonly DiaSa
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis tick={EJE} axisLine={false} tickLine={false} allowDecimals={false} />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;

@@ -2,6 +2,7 @@
 // Lógica en puntajesOura.ts. Mario, 2026-11-19: "sí guarda los puntajes en el dashboard".
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DISPARO_TOOLTIP } from "./experiencia";
 import { Segmentado } from "../../components/Segmentado";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { EJE } from "./formatoSalud";
@@ -100,7 +101,7 @@ export function PuntajesOuraApp({ dias }: { dias: readonly DiaSalud[] }) {
                   <XAxis dataKey="semana" tickFormatter={mesCorto} tick={EJE} axisLine={false} tickLine={false} minTickGap={24} />
                   <YAxis domain={[0, 100]} ticks={[0, 50, 70, 100]} tick={EJE} axisLine={false} tickLine={false} />
                   <ReferenceLine y={70} stroke="var(--text-muted)" strokeDasharray="3 3" />
-                  <Tooltip
+                  <Tooltip trigger={DISPARO_TOOLTIP}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const s = payload[0].payload as (typeof semanas)[number];
@@ -137,7 +138,7 @@ export function PuntajesOuraApp({ dias }: { dias: readonly DiaSalud[] }) {
                 <CartesianGrid vertical={false} stroke="var(--gridline)" />
                 <XAxis dataKey="mes" tickFormatter={(m: string) => mesCorto(`${m}-01`)} tick={EJE} axisLine={false} tickLine={false} minTickGap={16} />
                 <YAxis tick={EJE} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip
+                <Tooltip trigger={DISPARO_TOOLTIP}
                   cursor={{ fill: "var(--gridline)" }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
@@ -177,7 +178,7 @@ export function PuntajesOuraApp({ dias }: { dias: readonly DiaSalud[] }) {
                     <CartesianGrid vertical={false} stroke="var(--gridline)" />
                     <XAxis dataKey="semana" tickFormatter={mesCorto} tick={EJE} axisLine={false} tickLine={false} minTickGap={24} />
                     <YAxis domain={["dataMin - 2", "dataMax + 2"]} tick={EJE} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip
+                    <Tooltip trigger={DISPARO_TOOLTIP}
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const s = payload[0].payload as (typeof cardio)[number];

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { estadoSubida, fechaLarga, fechaVecina, useDeslizar, type NivelSubida } from "./experiencia";
+import { AMARILLO_AVISO } from "./formatoSalud";
 import { BotonTema } from "../../components/BotonTema";
 import { supabase } from "../../lib/supabase";
 import { Segmentado } from "../../components/Segmentado";
@@ -117,11 +119,11 @@ export function MarcoSalud({
         </div>
       </header>
       <main className="mx-auto max-w-5xl space-y-4 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-1 sm:space-y-6 sm:p-6">
-        <div className="sm:hidden">
+        <div className="flex items-end justify-between gap-3 sm:hidden">
           <h1 className="text-3xl font-bold tracking-tight" style={{ color: "var(--text-primary)" }}>
             Salud
           </h1>
-          {subtitulo && <div className="mt-0.5">{subtitulo}</div>}
+          {subtitulo && <div className="pb-1">{subtitulo}</div>}
         </div>
         {children}
       </main>
@@ -250,6 +252,99 @@ export function JalarParaActualizar({ actualizando, onActualizar }: { actualizan
         </svg>
         {actualizando ? "Actualizando…" : listo ? "Suelta para actualizar" : "Jala para actualizar"}
       </span>
+    </div>
+  );
+}
+
+const COLOR_SUBIDA: Record<NivelSubida, string> = {
+  "al-dia": "var(--status-good)",
+  atrasada: AMARILLO_AVISO,
+  vieja: "var(--status-critical)",
+};
+const TITULO_SUBIDA: Record<NivelSubida, string> = {
+  "al-dia": "La laptop está subiendo los datos del anillo.",
+  atrasada: "La laptop lleva más de 2 h sin subir datos del anillo.",
+  vieja: "La laptop lleva más de 6 h sin subir datos del anillo.",
+};
+
+/** Punto de color + "Actualizado hace X" de la última subida buena de la laptop. */
+export function EstadoSubida({ fecha }: { fecha: string }) {
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(Date.now()), 60000);
+    return () => window.clearInterval(id);
+  }, []);
+  if (Number.isNaN(new Date(fecha).getTime())) return null;
+  const { nivel, texto } = estadoSubida(fecha, ahora);
+  const exacta = new Date(fecha).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs" style={{ color: nivel === "al-dia" ? "var(--text-muted)" : "var(--text-primary)" }} title={`${TITULO_SUBIDA[nivel]} Última subida: ${exacta}`}>
+      <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_SUBIDA[nivel] }} aria-hidden="true" />
+      {nivel === "vieja" && <span className="sr-only">Atención: </span>}
+      {texto}
+    </span>
+  );
+}
+
+/** "‹ sáb 28 nov ›": cambia de día con las flechas o deslizando el contenido
+ * (`children`) a los lados. `fechas` ordenadas; `titulo` antecede la fecha. */
+export function SelectorDia({
+  fechas,
+  valor,
+  onCambiar,
+  titulo,
+  hoy,
+  children,
+}: {
+  fechas: readonly string[];
+  valor: string;
+  onCambiar: (f: string) => void;
+  titulo?: string;
+  hoy?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const ir = (paso: -1 | 1) => {
+    const f = fechaVecina(fechas, valor, paso);
+    if (f) onCambiar(f);
+  };
+  useDeslizar(ref, ir);
+  const anterior = fechaVecina(fechas, valor, -1);
+  const siguiente = fechaVecina(fechas, valor, 1);
+  const boton = "flex h-9 w-9 items-center justify-center rounded-full text-lg disabled:opacity-25";
+  return (
+    <div ref={ref}>
+      <div className="flex items-center justify-between">
+        <button className={boton} style={{ color: "var(--marca)" }} disabled={!anterior} onClick={() => ir(-1)} aria-label="Día anterior">
+          ‹
+        </button>
+        <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+          {titulo && <span style={{ color: "var(--text-secondary)" }}>{titulo} </span>}
+          {valor === hoy ? "Hoy" : fechaLarga(valor)}
+        </span>
+        <button className={boton} style={{ color: "var(--marca)" }} disabled={!siguiente} onClick={() => ir(1)} aria-label="Día siguiente">
+          ›
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Siluetas grises mientras llegan los datos (en vez de "Cargando…"). */
+export function Siluetas() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Cargando tus datos de salud">
+      {[
+        [40, 120],
+        [55, 200],
+        [35, 160],
+      ].map(([titulo, alto], i) => (
+        <div key={i} className="tarjeta animate-pulse rounded-2xl p-4 sm:rounded-lg">
+          <div className="h-3 rounded-full" style={{ width: `${titulo}%`, background: "var(--gridline)" }} />
+          <div className="mt-4 rounded-lg" style={{ height: alto, background: "var(--gridline)", opacity: 0.6 }} />
+        </div>
+      ))}
     </div>
   );
 }

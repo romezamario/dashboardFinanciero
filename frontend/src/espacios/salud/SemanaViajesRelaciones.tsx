@@ -16,6 +16,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { DISPARO_TOOLTIP } from "./experiencia";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, EJE, fechaCorta, horasMin } from "./formatoSalud";
 import { avisoColector, textoZona, type EstadoColector } from "./colector";
@@ -283,7 +284,7 @@ function GraficaRelacion({ def, dias, estres, excluir }: { def: DefRelacion; dia
               <XAxis type="number" dataKey="x" domain={ejeX(def).dominio} ticks={ejeX(def).marcas} tickFormatter={ejeX(def).formato} tick={EJE} axisLine={false} tickLine={false}
                 label={{ value: def.ejeX, position: "insideBottom", offset: -12, fill: "var(--text-muted)", fontSize: 11 }} />
               <YAxis type="number" dataKey="y" domain={ejeY(def).dominio} ticks={ejeY(def).marcas} tickFormatter={ejeY(def).formato} tick={EJE} axisLine={false} tickLine={false} width={48} />
-              <Tooltip
+              <Tooltip trigger={DISPARO_TOOLTIP}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const p = payload[0].payload as { fecha: string; x: number; y: number };
@@ -461,7 +462,7 @@ function GraficaViaje({ dias, viaje, hasta }: { dias: readonly DiaSalud[]; viaje
             <YAxis yAxisId="h" tick={EJE} axisLine={false} tickLine={false} tickFormatter={(v) => `${v} h`} />
             <YAxis yAxisId="hrv" orientation="right" tick={EJE} axisLine={false} tickLine={false} width={36} domain={["auto", "auto"]} />
             <ReferenceArea yAxisId="h" x1={viaje.desde} x2={hasta < ultimo ? hasta : ultimo} fill="var(--text-muted)" fillOpacity={0.18} ifOverflow="hidden" />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const p = payload[0].payload as (typeof datos)[number];

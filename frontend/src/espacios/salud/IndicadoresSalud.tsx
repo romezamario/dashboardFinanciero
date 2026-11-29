@@ -2,6 +2,7 @@
 // indicadores.ts. Mismas piezas y colores por rol que GraficasSalud.tsx.
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DISPARO_TOOLTIP } from "./experiencia";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { EJE, fechaCorta, horaDe, horaDecimal, horasMin } from "./formatoSalud";
 import {
@@ -155,7 +156,7 @@ export function TemperaturaDelDia({ dias }: { dias: readonly DiaSalud[] }) {
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="hora" tickFormatter={(h) => `${h}h`} tick={EJE} axisLine={false} tickLine={false} interval={2} />
             <YAxis domain={["auto", "auto"]} tick={EJE} axisLine={false} tickLine={false} tickFormatter={(v: number) => `${v.toFixed(1)}°`} />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const p = payload[0].payload as (typeof puntos)[number];
@@ -281,7 +282,7 @@ export function EstresDelDia({ dias, estres }: { dias: readonly DiaSalud[]; estr
             <ReferenceLine y={0} stroke="var(--baseline)" />
             <ReferenceLine y={UMBRAL_ESTRES} stroke="var(--baseline)" strokeDasharray="3 3" />
             <ReferenceLine y={-UMBRAL_ESTRES} stroke="var(--baseline)" strokeDasharray="3 3" />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;

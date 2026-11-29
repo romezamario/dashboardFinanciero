@@ -10,7 +10,8 @@ import {
   type DiaSalud,
   type LecturaBateria,
 } from "./salud";
-import { BarraInferior, JalarParaActualizar, MarcoSalud, SubPestanas } from "./AppMovil";
+import { BarraInferior, EstadoSubida, JalarParaActualizar, MarcoSalud, SelectorDia, Siluetas, SubPestanas } from "./AppMovil";
+import { esTelefono, periodoInicial } from "./experiencia";
 import { PESTANAS, pestanaAlTocarGrupo, grupoDe, type Grupo, type Pestana } from "./navegacion";
 import { Segmentado } from "../../components/Segmentado";
 import type { PropsEspacio } from "../../lib/espacios";
@@ -61,10 +62,6 @@ function pestanaGuardada(): Pestana {
   return "hoy";
 }
 
-/** Horas sin subida de la laptop desde las que "Última subida" lleva ⚠ (la
- * misma ventana del aviso de Windows del colector). */
-const HORAS_SUBIDA_VIEJA = 6;
-
 const leerHRV = (d: DiaSalud) => d.noche?.hrv_ms ?? null;
 const leerRHR = (d: DiaSalud) => d.noche?.rhr ?? null;
 const leerSpO2 = (d: DiaSalud) => d.noche?.spo2_mean ?? null;
@@ -75,10 +72,11 @@ const leerRespiracion = (d: DiaSalud) => d.noche?.breath_rate ?? null;
 export default function Salud({ onIrAInicio }: PropsEspacio) {
   const [dias, setDias] = useState<DiaSalud[] | null>(null);
   const [ultimaSubida, setUltimaSubida] = useState<string | null>(null);
-  const [subidaVieja, setSubidaVieja] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
-  const [periodo, setPeriodo] = useState<number>(30);
+  const [periodo, setPeriodo] = useState<number>(() => periodoInicial(esTelefono()));
+  // Día elegido en "Hoy" (null = el más reciente).
+  const [diaHoy, setDiaHoy] = useState<string | null>(null);
   const [noche, setNoche] = useState<string | null>(null);
   // undefined = cargando, null = nunca se ha leído.
   const [bateria, setBateria] = useState<LecturaBateria | null | undefined>(undefined);
@@ -115,7 +113,6 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
         if (!vigente) return;
         setDias(d);
         setUltimaSubida(s);
-        setSubidaVieja(!!s && Date.now() - new Date(s).getTime() > HORAS_SUBIDA_VIEJA * 3600 * 1000);
       })
       .catch((e) => vigente && setError(mensajeErrorSalud(e)))
       .finally(() => vigente && setActualizando(false));
@@ -170,25 +167,18 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
     };
   }, [fechaLigera, completas]);
   const nocheElegida = (fechaLigera && completas[fechaLigera]) || nocheLigera;
+  const fechasNoches = useMemo(() => conNoche.map((d) => d.fecha), [conNoche]);
+  const fechasDias = useMemo(() => (dias ?? []).map((d) => d.fecha), [dias]);
+  const diaHoyElegido = diaHoy && fechasDias.includes(diaHoy) ? diaHoy : (fechasDias.at(-1) ?? hoy);
   const cargandoDetalle = !!fechaLigera && !(fechaLigera in completas);
 
   return (
     <MarcoSalud
       onIrAInicio={onIrAInicio}
       subtitulo={
-        ultimaSubida && (
-          // También en teléfonos (auditoría A4): es la única pista de que la
-          // laptop dejó de subir. Sin franja de aviso: solo ⚠ si pasan 6 h.
-          <span
-            className="text-xs"
-            style={{ color: subidaVieja ? "var(--text-primary)" : "var(--text-muted)" }}
-            title={subidaVieja ? "La laptop lleva más de 6 h sin subir datos del anillo." : undefined}
-          >
-            {subidaVieja && "⚠ "}
-            Última subida:{" "}
-            {new Date(ultimaSubida).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
-          </span>
-        )
+        // También en teléfonos (auditoría A4): es la única pista de que la
+        // laptop dejó de subir. Punto verde < 2 h, amarillo < 6 h, rojo después.
+        ultimaSubida && <EstadoSubida fecha={ultimaSubida} />
       }
     >
         <AvisoColector estado={estadoColector} />
@@ -209,9 +199,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             </button>
           </section>
         ) : !dias ? (
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Cargando…
-          </p>
+          <Siluetas />
         ) : !dias.length ? (
           <Vacio>
             Aún no hay datos del anillo. Aparecerán aquí cuando la laptop sincronice el anillo Oura
@@ -255,8 +243,12 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             {pestana === "hoy" && (
               <>
                 <AvisoResumenListo hoy={hoy} onVer={() => cambiarPestana("semana")} />
-                <Panel titulo="Tus puntuaciones de hoy" nota="De 0 a 100, calculadas con tus datos del anillo y tus líneas base (no son las de Oura).">
-                  <PuntuacionesHoy dias={dias} hoy={hoy} />
+                <Panel titulo="Tu día" nota="Puntuaciones de 0 a 100 calculadas con tus datos del anillo y tus líneas base (no son las de Oura). Desliza a los lados para ver otro día.">
+                  <SelectorDia fechas={fechasDias} valor={diaHoyElegido} onCambiar={setDiaHoy} hoy={hoy}>
+                    <div className="mt-2">
+                      <PuntuacionesHoy dias={dias} hoy={hoy} fecha={diaHoyElegido} />
+                    </div>
+                  </SelectorDia>
                 </Panel>
                 <Panel titulo="Tus puntuaciones de los últimos 30 días">
                   <HistorialPuntuaciones dias={dias} />
@@ -305,22 +297,21 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                 <Panel titulo="Calendario de sueño" nota="Toca un día para ver su noche abajo.">
                   <CalendarioSueno dias={dias} seleccion={nocheElegida?.fecha ?? null} onSeleccionar={setNoche} />
                 </Panel>
-                <Panel
-                  titulo={`Fases de sueño · noche que terminó el ${nocheElegida ? nocheElegida.fecha.split("-").reverse().join("/") : "—"}`}
-                  nota="Fases calculadas por open_health a partir de las señales del anillo."
-                >
-                  {cargandoDetalle ? (
-                    <Vacio>Cargando el detalle de esa noche…</Vacio>
-                  ) : (
-                    <Hipnograma dia={nocheElegida} />
-                  )}
-                </Panel>
-                <Panel titulo="Sueño de ese día en bloques (noche y siestas)">
-                  <BloquesSueno dia={nocheElegida} />
-                </Panel>
-                <Panel titulo="Ritmo cardiaco y HRV durante esa noche">
-                  {cargandoDetalle ? <Vacio>Cargando el detalle de esa noche…</Vacio> : <SenalesNoche dia={nocheElegida} />}
-                </Panel>
+                {nocheElegida && (
+                  <SelectorDia fechas={fechasNoches} valor={nocheElegida.fecha} onCambiar={setNoche} titulo="Noche que terminó el">
+                    <div className="mt-2 space-y-4 sm:space-y-6">
+                      <Panel titulo="Fases de sueño" nota="Fases calculadas por open_health a partir de las señales del anillo. Desliza a los lados para ver otra noche.">
+                        {cargandoDetalle ? <Vacio>Cargando el detalle de esa noche…</Vacio> : <Hipnograma dia={nocheElegida} />}
+                      </Panel>
+                      <Panel titulo="Sueño de ese día en bloques (noche y siestas)">
+                        <BloquesSueno dia={nocheElegida} />
+                      </Panel>
+                      <Panel titulo="Ritmo cardiaco y HRV durante esa noche">
+                        {cargandoDetalle ? <Vacio>Cargando el detalle de esa noche…</Vacio> : <SenalesNoche dia={nocheElegida} />}
+                      </Panel>
+                    </div>
+                  </SelectorDia>
+                )}
               </>
             )}
 

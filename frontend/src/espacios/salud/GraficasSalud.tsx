@@ -46,6 +46,7 @@ import {
 } from "./salud";
 import { desplazarMes, semanasDelMes, tituloMes } from "../../lib/gastosCorreo";
 import { estadoNoche } from "./indicadores";
+import { DISPARO_TOOLTIP, EFICIENCIA_BUENA, EFICIENCIA_REGULAR, nivelEficiencia, type NivelEficiencia } from "./experiencia";
 import { AMARILLO_AVISO, EJE, fechaCorta, horaDe, horasMin } from "./formatoSalud";
 import { hoyIso } from "../../lib/fechas";
 
@@ -56,16 +57,29 @@ const ejeHoras = (m: number) => `${Math.round(m / 60)} h`;
 // ------------------------------------------------------------- piezas
 
 export function Panel({ titulo, nota, children, acciones }: { titulo: string; nota?: string; children: ReactNode; acciones?: ReactNode }) {
+  // En el teléfono la nota se pliega tras un ⓘ; en sm+ se ve siempre.
+  const [verNota, setVerNota] = useState(false);
   return (
     <section className="tarjeta rounded-2xl p-4 sm:rounded-lg">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold text-[color:var(--text-primary)] sm:text-xs sm:font-medium sm:text-[color:var(--text-secondary)]">
           {titulo}
+          {nota && (
+            <button
+              onClick={() => setVerNota((v) => !v)}
+              aria-expanded={verNota}
+              aria-label={verNota ? "Ocultar explicación" : "Ver explicación"}
+              className="ml-1.5 inline-flex h-5 w-5 translate-y-0.5 items-center justify-center rounded-full align-baseline text-[11px] font-semibold sm:hidden"
+              style={{ border: "1px solid var(--border)", color: verNota ? "var(--marca)" : "var(--text-muted)" }}
+            >
+              i
+            </button>
+          )}
         </h3>
         {acciones}
       </div>
       {nota && (
-        <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className={`mt-1 text-xs sm:block ${verNota ? "block" : "hidden"}`} style={{ color: "var(--text-muted)" }}>
           {nota}
         </p>
       )}
@@ -385,7 +399,7 @@ function MiniLinea({
               <CartesianGrid vertical={false} stroke="var(--gridline)" />
               <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tickFormatter={hora} tick={EJE} axisLine={false} tickLine={false} />
               <YAxis domain={eje.dominio} ticks={eje.marcas} interval={0} tick={EJE} axisLine={false} tickLine={false} />
-              <Tooltip
+              <Tooltip trigger={DISPARO_TOOLTIP}
                 content={({ active, payload }) =>
                   active && payload?.length ? (
                     <Caja titulo={hora((payload[0].payload as { t: number }).t)} lineas={[`${payload[0].value} ${unidad}`]} />
@@ -446,7 +460,7 @@ export function FasesPorNoche({ dias }: { dias: readonly DiaSalud[] }) {
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis ticks={marcasHoras(Math.max(480, ...datos.map((d) => d.profundo + d.ligero + d.rem + d.despierto)))} tickFormatter={ejeHoras} tick={EJE} axisLine={false} tickLine={false} />
             <ReferenceLine y={480} stroke="var(--baseline)" strokeDasharray="4 4" />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
@@ -481,7 +495,7 @@ export function FasesPorNoche({ dias }: { dias: readonly DiaSalud[] }) {
               <CartesianGrid vertical={false} stroke="var(--gridline)" />
               <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
               <YAxis ticks={marcasHoras(Math.max(120, ...datos.map((d) => d.deudaAcumulada ?? 0)))} tickFormatter={ejeHoras} tick={EJE} axisLine={false} tickLine={false} />
-              <Tooltip
+              <Tooltip trigger={DISPARO_TOOLTIP}
                 content={({ active, payload }) =>
                   active && payload?.length ? (
                     <Caja
@@ -534,7 +548,7 @@ export function Tendencia({
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis domain={["auto", "auto"]} tick={EJE} axisLine={false} tickLine={false} />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const p = payload[0].payload as (typeof datos)[number];
@@ -580,7 +594,7 @@ export function Temperatura({ dias }: { dias: readonly DiaSalud[] }) {
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis tickFormatter={(v) => `${v > 0 ? "+" : ""}${v}`} tick={EJE} axisLine={false} tickLine={false} />
             <ReferenceLine y={0} stroke="var(--baseline)" />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
@@ -632,7 +646,7 @@ export function HorarioSueno({ dias }: { dias: readonly DiaSalud[] }) {
             tickLine={false}
             width={48}
           />
-          <Tooltip
+          <Tooltip trigger={DISPARO_TOOLTIP}
             cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
@@ -651,10 +665,18 @@ export function HorarioSueno({ dias }: { dias: readonly DiaSalud[] }) {
 
 /** Eficiencia 50% → rojo, 95% → verde (tono HSL, mezclado con la tarjeta
  * como el calendario de gastos). El valor va escrito en la celda. */
-const colorEficiencia = (ef: number) => {
-  const t = Math.min(1, Math.max(0, (ef - 50) / 45));
-  return `color-mix(in srgb, hsl(${Math.round(120 * t)} 75% 45%) 30%, var(--surface-1))`;
+// Tres niveles claros (antes un degradado que en modo oscuro se veía café/oliva).
+const COLOR_EFICIENCIA: Record<NivelEficiencia, string> = {
+  buena: "var(--status-good)",
+  regular: AMARILLO_AVISO,
+  baja: "var(--status-critical)",
 };
+const colorEficiencia = (ef: number) => `color-mix(in srgb, ${COLOR_EFICIENCIA[nivelEficiencia(ef)]} 32%, var(--surface-1))`;
+const LEYENDA_EFICIENCIA: { nivel: NivelEficiencia; texto: string }[] = [
+  { nivel: "buena", texto: `Eficiencia ${EFICIENCIA_BUENA}% o más` },
+  { nivel: "regular", texto: `${EFICIENCIA_REGULAR}–${EFICIENCIA_BUENA - 1}%` },
+  { nivel: "baja", texto: `Menos de ${EFICIENCIA_REGULAR}%` },
+];
 const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 export function CalendarioSueno({
@@ -669,8 +691,15 @@ export function CalendarioSueno({
   const porFecha = useMemo(() => new Map(dias.map((d) => [d.fecha, d])), [dias]);
   const ultimoMes = (seleccion ?? dias.at(-1)?.fecha ?? hoyIso()).slice(0, 7);
   const [mes, setMes] = useState(ultimoMes);
+  // Si la noche elegida cambia de mes (deslizando entre días), el calendario la sigue.
+  const [mesDeSeleccion, setMesDeSeleccion] = useState(seleccion?.slice(0, 7) ?? null);
+  if (seleccion && seleccion.slice(0, 7) !== mesDeSeleccion) {
+    setMesDeSeleccion(seleccion.slice(0, 7));
+    setMes(seleccion.slice(0, 7));
+  }
   const primero = dias[0]?.fecha.slice(0, 7) ?? mes;
   const primerDia = dias[0]?.fecha ?? "";
+  const hoy = hoyIso();
   const ultimoDia = dias.at(-1)?.fecha ?? "";
   if (!dias.some((d) => d.noche)) return <Vacio>El calendario se llena con cada noche que registre el anillo.</Vacio>;
   return (
@@ -697,18 +726,21 @@ export function CalendarioSueno({
           const ef = d?.noche?.efficiency;
           const min = minutosDormido(d?.noche);
           if (!fecha) return <span key={`h${i}`} />;
-          // Noche sin datos dentro del rango que ya registra el anillo: se dice
-          // por qué falta (anillo apagado = sin batería) en vez de dejarla vacía.
+          // Noche sin datos dentro del rango que ya registra el anillo: solo se
+          // marca si fue por batería (🔋); el resto queda como número tenue.
           const hueco = !d?.noche && fecha >= primerDia && fecha <= ultimoDia ? estadoNoche(d) : null;
+          const esHoy = fecha === hoy;
+          const elegido = seleccion === fecha;
           return (
             <button
               key={fecha}
               disabled={!d?.noche}
               onClick={() => onSeleccionar(fecha)}
-              className="flex h-14 flex-col items-start rounded-md p-1 text-left text-[11px] sm:h-16"
+              aria-current={esHoy ? "date" : undefined}
+              className="flex h-12 flex-col items-start rounded-lg p-1 text-left text-[11px] sm:h-16"
               style={{
-                background: ef != null ? colorEficiencia(ef) : "var(--page-plane)",
-                border: `${seleccion === fecha ? 2 : 1}px solid ${seleccion === fecha ? "var(--marca)" : "var(--border)"}`,
+                background: d?.noche ? (ef != null ? colorEficiencia(ef) : "var(--surface-1)") : "transparent",
+                border: `${elegido ? 2 : 1}px solid ${elegido ? "var(--marca)" : d?.noche ? "var(--border)" : "transparent"}`,
                 color: "var(--text-primary)",
                 cursor: d?.noche ? "pointer" : "default",
               }}
@@ -722,22 +754,33 @@ export function CalendarioSueno({
                       : fecha
               }
             >
-              <span style={{ color: "var(--text-muted)" }}>{Number(fecha.slice(8))}</span>
-              {hueco && (
-                <span className="mt-auto leading-tight" style={{ color: hueco === "sin-bateria" ? "var(--status-critical)" : "var(--text-muted)" }}>
-                  {hueco === "sin-bateria" ? "🔋 apagado" : "sin datos"}
+              <span
+                className={esHoy ? "flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-semibold" : undefined}
+                style={esHoy ? { background: "var(--marca)", color: "#fff" } : { color: d?.noche ? "var(--text-secondary)" : "var(--text-muted)", opacity: d?.noche ? 1 : 0.6 }}
+              >
+                {Number(fecha.slice(8))}
+              </span>
+              {hueco === "sin-bateria" && (
+                <span className="mt-auto" aria-label="anillo apagado">
+                  🔋
                 </span>
               )}
-              {min != null && <span className="mt-auto font-medium tabular-nums">{(min / 60).toFixed(1)} h</span>}
+              {min != null && <span className="mt-auto font-semibold tabular-nums">{(min / 60).toFixed(1)} h</span>}
               {ef != null && <span className="hidden tabular-nums sm:inline" style={{ color: "var(--text-secondary)" }}>{Math.round(ef)}%</span>}
             </button>
           );
         })}
       </div>
-      <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
-        Color por eficiencia (rojo = baja, verde = alta). Toca una noche para ver sus fases arriba. «🔋 apagado»: el
-        anillo se quedó sin batería esa noche.
-      </p>
+      <ul className="mt-3 flex flex-wrap gap-1.5 text-[11px]" style={{ color: "var(--text-secondary)" }}>
+        {LEYENDA_EFICIENCIA.map((l) => (
+          <li key={l.nivel} className="flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: colorEficiencia(l.nivel === "buena" ? 100 : l.nivel === "regular" ? 80 : 0) }}>
+            {l.texto}
+          </li>
+        ))}
+        <li className="flex items-center gap-1 rounded-full px-2 py-0.5" style={{ border: "1px solid var(--border)" }}>
+          🔋 Anillo apagado
+        </li>
+      </ul>
     </div>
   );
 }
@@ -779,7 +822,7 @@ function BarrasSimples({ titulo, datos, clave, color, formato }: { titulo: strin
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis tick={EJE} axisLine={false} tickLine={false} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : `${v}`)} />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) =>
                 active && payload?.length ? (
@@ -819,7 +862,7 @@ export function HRDelDia({ dias }: { dias: readonly DiaSalud[] }) {
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="hora" tickFormatter={(h) => `${h}h`} tick={EJE} axisLine={false} tickLine={false} interval={2} />
             <YAxis domain={["auto", "auto"]} tick={EJE} axisLine={false} tickLine={false} />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               content={({ active, payload }) =>
                 active && payload?.length && payload[0].value != null ? (
                   <Caja titulo={`${(payload[0].payload as { hora: number }).hora}:00`} lineas={[`${payload[0].value} lpm`]} />

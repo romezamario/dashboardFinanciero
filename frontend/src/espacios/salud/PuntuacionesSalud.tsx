@@ -1,7 +1,8 @@
 // Tus puntuaciones de 0 a 100 (sueño, recuperación, actividad), 2026-11-19.
 // Cálculo en puntuaciones.ts y en indicadores.ts (recuperación).
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DISPARO_TOOLTIP } from "./experiencia";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, EJE, fechaCorta } from "./formatoSalud";
 import { FORMULA_RECUPERACION, nocheSinSenales, recuperacion } from "./indicadores";
@@ -14,13 +15,14 @@ import {
   puntuacionSueno,
   type Componente,
 } from "./puntuaciones";
-import { restarDias, type DiaSalud } from "./salud";
+import { minutosDormido, num, restarDias, type DiaSalud } from "./salud";
 
 const colorPuntos = (p: number) => (p >= 70 ? "var(--status-good)" : p >= 50 ? AMARILLO_AVISO : "var(--status-critical)");
 const tintaPuntos = (p: number) => (p >= 70 || p < 50 ? "#fff" : "#0b0b0b");
 
 const TEXTO_NIVEL = { bien: "Bien", regular: "Regular", bajo: "Bajo" } as const;
 const TEXTO_RECUPERACION = { listo: "Listo", moderado: "Moderado", descansa: "Descansa" } as const;
+const FRASE_RECUPERACION = { listo: "recuperación buena", moderado: "recuperación moderada", descansa: "toca descansar" } as const;
 
 function Tarjeta({
   titulo,
@@ -105,47 +107,116 @@ function Formula({ titulo, filas }: { titulo: string; filas: readonly { nombre: 
   );
 }
 
-/** Las tres puntuaciones del día más reciente, con sus componentes y la fórmula. */
-export function PuntuacionesHoy({ dias, hoy }: { dias: readonly DiaSalud[]; hoy: string }) {
-  const sueno = useMemo(() => puntuacionSueno(dias), [dias]);
-  const recup = useMemo(() => recuperacion(dias), [dias]);
-  const actividad = useMemo(() => puntuacionActividad(dias), [dias]);
-  const ultima = dias.filter((d) => d.noche).at(-1);
+/** Anillo de progreso con el puntaje (0–100) al centro. */
+function Anillo({ titulo, puntaje, activo, onTocar }: { titulo: string; puntaje: number | null; activo: boolean; onTocar: () => void }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  const p = puntaje ?? 0;
+  return (
+    <button
+      onClick={onTocar}
+      aria-pressed={activo}
+      aria-label={puntaje === null ? `${titulo}: sin datos` : `${titulo} ${puntaje} de 100`}
+      className="flex flex-col items-center gap-1 rounded-xl px-1 py-2 transition-transform active:scale-95"
+      style={{ background: activo ? "var(--page-plane)" : "transparent", WebkitTapHighlightColor: "transparent" }}
+    >
+      <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="var(--gridline)" strokeWidth="7" />
+        {puntaje !== null && (
+          <circle
+            cx="38"
+            cy="38"
+            r={r}
+            fill="none"
+            stroke={colorPuntos(p)}
+            strokeWidth="7"
+            strokeLinecap="round"
+            strokeDasharray={`${(c * p) / 100} ${c}`}
+            transform="rotate(-90 38 38)"
+          />
+        )}
+        <text x="38" y="38" textAnchor="middle" dominantBaseline="central" fontSize="20" fontWeight="600" fill="var(--text-primary)">
+          {puntaje ?? "—"}
+        </text>
+      </svg>
+      <span className="text-xs font-medium" style={{ color: activo ? "var(--marca)" : "var(--text-secondary)" }}>
+        {titulo}
+      </span>
+    </button>
+  );
+}
+
+type Clave = "sueno" | "recuperacion" | "actividad";
+
+/** Las tres puntuaciones de un día como anillos; al tocar uno se abre su detalle. */
+export function PuntuacionesHoy({ dias, hoy, fecha }: { dias: readonly DiaSalud[]; hoy: string; fecha?: string }) {
+  const sueno = useMemo(() => puntuacionSueno(dias, fecha), [dias, fecha]);
+  const recup = useMemo(() => recuperacion(dias, fecha), [dias, fecha]);
+  const actividad = useMemo(() => puntuacionActividad(dias, fecha), [dias, fecha]);
+  const [abierto, setAbierto] = useState<Clave | null>(null);
+  const ultima = fecha ? dias.find((d) => d.fecha === fecha && d.noche) : dias.filter((d) => d.noche).at(-1);
+  const dia = fecha ? dias.find((d) => d.fecha === fecha) : dias.at(-1);
+  const dormido = minutosDormido(dia?.noche);
+  const pasos = num(dia?.actividad?.steps);
+  const frase = [
+    dormido !== null ? `Dormiste ${(dormido / 60).toFixed(1)} h` : null,
+    recup ? FRASE_RECUPERACION[recup.nivel] : null,
+    pasos !== null ? `${Math.round(pasos).toLocaleString("es-MX")} pasos` : null,
+  ].filter(Boolean);
+  const alternar = (c: Clave) => setAbierto((a) => (a === c ? null : c));
 
   return (
     <div>
-      <div className="grid gap-3 lg:grid-cols-3">
-        {sueno ? (
-          <Tarjeta titulo="Sueño" puntaje={sueno.puntaje} nivel={TEXTO_NIVEL[sueno.nivel]} pie={`Noche que terminó el ${fechaCorta(sueno.fecha)}`} componentes={sueno.componentes} />
-        ) : (
-          <Vacio>Sin noche con duración medida todavía.</Vacio>
-        )}
-        {recup ? (
-          <Tarjeta
-            titulo="Recuperación"
-            puntaje={recup.puntaje}
-            nivel={TEXTO_RECUPERACION[recup.nivel]}
-            pie={`${fechaCorta(recup.fecha)} · ${recup.nochesBase} noches de base${recup.nochesBase < 7 ? " (aún aproximado)" : ""}`}
-            componentes={recup.factores}
-          />
-        ) : (
-          <Vacio>
-            {nocheSinSenales(ultima)
-              ? `Tu última noche (${fechaCorta(ultima!.fecha)}) no trae HRV, FC en reposo ni temperatura: no hay con qué comparar.`
-              : "Aparece cuando hay al menos 3 noches anteriores con HRV, FC en reposo o temperatura."}
-          </Vacio>
-        )}
-        {actividad ? (
-          <Tarjeta
-            titulo="Actividad"
-            puntaje={actividad.puntaje}
-            nivel={TEXTO_NIVEL[actividad.nivel]}
-            pie={actividad.fecha === hoy ? "Hoy, hasta ahora (sube conforme te mueves)" : `Día ${fechaCorta(actividad.fecha)}`}
-            componentes={actividad.componentes}
-          />
-        ) : (
-          <Vacio>Sin pasos ni ejercicio registrados todavía.</Vacio>
-        )}
+      <div className="grid grid-cols-3 gap-1">
+        <Anillo titulo="Sueño" puntaje={sueno?.puntaje ?? null} activo={abierto === "sueno"} onTocar={() => alternar("sueno")} />
+        <Anillo titulo="Recuperación" puntaje={recup?.puntaje ?? null} activo={abierto === "recuperacion"} onTocar={() => alternar("recuperacion")} />
+        <Anillo titulo="Actividad" puntaje={actividad?.puntaje ?? null} activo={abierto === "actividad"} onTocar={() => alternar("actividad")} />
+      </div>
+      {frase.length > 0 && (
+        <p className="mt-2 text-center text-sm" style={{ color: "var(--text-primary)" }}>
+          {frase.join(" · ").replace(/^./, (l) => l.toUpperCase())}
+        </p>
+      )}
+      {!abierto && (
+        <p className="mt-1 text-center text-xs" style={{ color: "var(--text-muted)" }}>
+          Toca un anillo para ver de qué se compone.
+        </p>
+      )}
+      <div className="mt-3">
+        {abierto === "sueno" &&
+          (sueno ? (
+            <Tarjeta titulo="Sueño" puntaje={sueno.puntaje} nivel={TEXTO_NIVEL[sueno.nivel]} pie={`Noche que terminó el ${fechaCorta(sueno.fecha)}`} componentes={sueno.componentes} />
+          ) : (
+            <Vacio>Sin noche con duración medida ese día.</Vacio>
+          ))}
+        {abierto === "recuperacion" &&
+          (recup ? (
+            <Tarjeta
+              titulo="Recuperación"
+              puntaje={recup.puntaje}
+              nivel={TEXTO_RECUPERACION[recup.nivel]}
+              pie={`${fechaCorta(recup.fecha)} · ${recup.nochesBase} noches de base${recup.nochesBase < 7 ? " (aún aproximado)" : ""}`}
+              componentes={recup.factores}
+            />
+          ) : (
+            <Vacio>
+              {nocheSinSenales(ultima)
+                ? `La noche del ${fechaCorta(ultima!.fecha)} no trae HRV, FC en reposo ni temperatura: no hay con qué comparar.`
+                : "Aparece cuando hay al menos 3 noches anteriores con HRV, FC en reposo o temperatura."}
+            </Vacio>
+          ))}
+        {abierto === "actividad" &&
+          (actividad ? (
+            <Tarjeta
+              titulo="Actividad"
+              puntaje={actividad.puntaje}
+              nivel={TEXTO_NIVEL[actividad.nivel]}
+              pie={actividad.fecha === hoy ? "Hoy, hasta ahora (sube conforme te mueves)" : `Día ${fechaCorta(actividad.fecha)}`}
+              componentes={actividad.componentes}
+            />
+          ) : (
+            <Vacio>Sin pasos ni ejercicio registrados ese día.</Vacio>
+          ))}
       </div>
       <details className="mt-3">
         <summary className="cursor-pointer text-xs font-medium" style={{ color: "var(--marca)" }}>
@@ -193,7 +264,7 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis domain={[0, 100]} ticks={[0, 50, 70, 100]} tick={EJE} axisLine={false} tickLine={false} />
             <ReferenceLine y={70} stroke="var(--text-muted)" strokeDasharray="3 3" />
-            <Tooltip
+            <Tooltip trigger={DISPARO_TOOLTIP}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const p = payload[0].payload as (typeof datos)[number];

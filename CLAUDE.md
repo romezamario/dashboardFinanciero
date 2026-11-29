@@ -291,6 +291,16 @@ The 10 pestañas and their grouping live in `navegacion.ts` (tested): Hoy = Hoy+
 Corazón y estrés+Temp. y respiración, Actividad, Más = Relaciones+Viajes+Colector; a group reopens its last view. `Panel` is rounded-2xl
 with a bigger dark title on phones. A new Salud pestaña must be added to a group in `navegacion.ts`. Checked in Playwright with mocked
 Supabase (iPhone 13 light/dark, no overflow).
+**Salud UX/UI pass (2026-11-29, Mario approved all 7 proposals: "Todas")**: phone-first, rules in `espacios/salud/experiencia.ts` (tested).
+(1) Hoy opens with "Tu día": three score RINGS (Sueño/Recuperación/Actividad, `PuntuacionesHoy` now takes `fecha`) + a sentence (slept h ·
+recovery · steps); tapping a ring opens its component card. (2) `SelectorDia` (AppMovil.tsx): "‹ fecha ›" + swipe left/right
+(`useDeslizar`, horizontal ≥ 60 px and 1.5× the vertical) on Hoy and on the night panels of Noche; the sleep calendar follows the night's month.
+(3) Sleep calendar: 3 efficiency levels (≥ 85 / 75–84 / < 75, status tokens + `AMARILLO_AVISO` at 32 %) with chip legend, days without
+a night = faint number only, 🔋 only for battery gaps, today in a `--marca` pill. (4) Header: big title and `EstadoSubida` on one row —
+dot green < 2 h / yellow < 6 h / red, "Actualizado hace X" (exact time in `title`). (5) Every Salud Recharts `Tooltip` has
+`trigger={DISPARO_TOOLTIP}` ("click" on touch screens, so the value stays) and trends start at 7 days on phones (30 on sm+).
+(6) `Siluetas` (pulse skeletons) replace "Cargando…". (7) `Panel` notes are folded behind an "i" button below 640 px (always shown on sm+).
+Checked in Playwright with mocked Supabase (iPhone 13 dark/light, swipe, no overflow).
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
 like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the
