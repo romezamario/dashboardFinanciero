@@ -82,3 +82,28 @@ export function prepararAppDeEspacio(): void {
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", app.iconoApple);
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", app.nombre);
 }
+
+/** El iPhone pide el icono de "Agregar a inicio" sin la cookie de Cloudflare
+ * Access: recibe la página de login y pone una letra ("M") en lugar del icono
+ * (visto 2026-11-29). La página sí tiene la cookie, así que lo baja ella y lo
+ * deja incrustado como data: URL, que el iPhone usa sin pedir nada. */
+export async function incrustarIconoApple(): Promise<void> {
+  const enlace = document.querySelector('link[rel="apple-touch-icon"]');
+  const href = enlace?.getAttribute("href");
+  if (!enlace || !href || href.startsWith("data:")) return;
+  try {
+    const respuesta = await fetch(href, { credentials: "include" });
+    const tipo = respuesta.headers.get("content-type") ?? "";
+    if (!respuesta.ok || !tipo.startsWith("image/")) return;
+    const datos = await respuesta.blob();
+    const url = await new Promise<string>((resolver, rechazar) => {
+      const lector = new FileReader();
+      lector.onload = () => resolver(String(lector.result));
+      lector.onerror = () => rechazar(lector.error);
+      lector.readAsDataURL(datos);
+    });
+    enlace.setAttribute("href", url);
+  } catch {
+    // Sin red o sin sesión: se queda el enlace normal.
+  }
+}

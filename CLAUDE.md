@@ -296,7 +296,7 @@ like Viajes at /viajes/)**: `/salud/` serves the same index.html (Pages SPA fall
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the
 manifest link to `public/app/salud.webmanifest` (id/start_url/scope `/salud/`), the apple-touch-icon (heart + pulse,
 `salud.svg` → PNGs) and `apple-mobile-web-app-title` "Salud". "‹ Inicio" inside it shows the home page (hash `#`); reopening the
-app goes back to Salud. To add another espacio app, add an entry there plus its manifest/icons.
+app goes back to Salud. **The iPhone fetches the apple-touch-icon WITHOUT the Access cookie** (it got the login page and showed a letter "M", 2026-11-29), so `incrustarIconoApple` (main.tsx, personal) fetches it with the page's credentials and swaps the link to a `data:` URL. To add another espacio app, add an entry there plus its manifest/icons.
 
 **Subprojects publish as espacios (2026-11-08, Mario: Trading automatizado, OURA and Viajes "son otros proyectos que
 estarán trabajándose en paralelo, pero publicarán en la misma página")**: each subproject owns ONE folder,
