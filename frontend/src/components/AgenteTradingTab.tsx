@@ -49,6 +49,7 @@ import {
   porcentajePequeno,
   precioUsd,
 } from "../lib/formato";
+import { ComparacionAlpacaSeccion } from "./ComparacionAlpaca";
 import { Tabla } from "./IndicadoresUI";
 import { Segmentado } from "./Segmentado";
 
@@ -91,6 +92,7 @@ export function AgenteTradingTab() {
   return (
     <div className="flex flex-col gap-8">
       {saldo.alpaca && <SeccionAlpaca inicial={saldo.alpaca} />}
+      {saldo.comparacion && <ComparacionAlpacaSeccion c={saldo.comparacion} />}
       <details
         className="flex flex-col"
         open={simulacionAbierta || !saldo.alpaca}
