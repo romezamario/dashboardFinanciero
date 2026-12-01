@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { CuentaAlpaca, OrdenAgente, OrdenAlpaca, PosicionAgente, SaldoAgente } from "../../functions/api/agente-saldo";
+import type { ComparacionAlpaca, CuentaAlpaca, OrdenAgente, OrdenAlpaca, PosicionAgente, SaldoAgente } from "../../functions/api/agente-saldo";
 import {
+  aportesRelevantes,
+  causasDeLaDiferencia,
   descartarSaltosImposibles,
   estadoOrdenAlpaca,
   fraccionEnEfectivo,
@@ -173,5 +175,34 @@ describe("descartarSaltosImposibles", () => {
     const puntos = [100, 92, 95, 101].map((valor, i) => ({ t: i, valor }));
     expect(descartarSaltosImposibles(puntos)).toEqual({ puntos, descartados: 0 });
     expect(descartarSaltosImposibles([])).toEqual({ puntos: [], descartados: 0 });
+  });
+});
+
+describe("comparación de Alpaca contra la simulación", () => {
+  const comparacion: ComparacionAlpaca = {
+    actualizado: "2026-12-01T10:00:00Z",
+    desde: "2026-10-09",
+    hasta_simulacion: "2026-11-30",
+    rendimiento: { simulacion_usd: -0.07, simulacion_mxn: -0.069, alpaca_usd: -0.12, diferencia: -0.05 },
+    causas: { comisiones_de_la_simulacion: 0.01, precio_de_ejecucion: -0.004, resto: -0.056 },
+    ordenes: { llenadas: 60, canceladas: 30, sin_precio_de_simulacion: 0 },
+    pesos_hoy: [],
+    aporte_por_activo: [
+      { activo: "tlt", simulacion_pct: -0.01, alpaca_pct: -0.02 },
+      { activo: "doge", simulacion_pct: 0.0001, alpaca_pct: 0 },
+      { activo: "btc", simulacion_pct: 0.02, alpaca_pct: 0.005 },
+      { activo: "ada", simulacion_pct: -0.03, alpaca_pct: -0.03 },
+    ],
+    serie: [],
+  };
+
+  it("las causas suman la diferencia", () => {
+    const causas = causasDeLaDiferencia(comparacion);
+    expect(causas.map((c) => c.causa)).toEqual(["Comisiones de la simulación", "Precio de ejecución", "Resto"]);
+    expect(causas.reduce((s, c) => s + c.valor, 0)).toBeCloseTo(comparacion.rendimiento.diferencia, 6);
+  });
+
+  it("deja fuera los activos que casi no movieron y ordena del que más restó al que más sumó", () => {
+    expect(aportesRelevantes(comparacion.aporte_por_activo).map((a) => a.activo)).toEqual(["ada", "tlt", "btc"]);
   });
 });

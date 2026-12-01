@@ -1,7 +1,14 @@
 // Pestaña "Agente de trading": el saldo de la cuenta simulada del agente
 // (repo aparte, romezamario/trading-agent). Aquí solo se lee y se resume;
 // el agente decide y calcula todo en su propio repo.
-import type { CuentaAlpaca, OrdenAgente, OrdenAlpaca, PosicionAgente, SaldoAgente } from "../../functions/api/agente-saldo";
+import type {
+  ComparacionAlpaca,
+  CuentaAlpaca,
+  OrdenAgente,
+  OrdenAlpaca,
+  PosicionAgente,
+  SaldoAgente,
+} from "../../functions/api/agente-saldo";
 import type { PuntoHistorialAlpaca, RangoAlpaca } from "../../functions/api/alpaca-historial";
 
 export interface ResumenAgente {
@@ -223,4 +230,36 @@ export async function obtenerSaldoAgente(): Promise<SaldoAgente> {
   const cuerpo = (await respuesta.json().catch(() => ({}))) as SaldoAgente & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? `El servidor respondió ${respuesta.status}`);
   return cuerpo;
+}
+
+/** Las causas de la diferencia Alpaca − simulación, en el orden en que se explican. */
+export function causasDeLaDiferencia(c: ComparacionAlpaca): { causa: string; detalle: string; valor: number }[] {
+  return [
+    {
+      causa: "Comisiones de la simulación",
+      detalle: "La simulación cobra 0.35% (ETFs) o 0.6% (cripto) por operación; Alpaca paper no cobra.",
+      valor: c.causas.comisiones_de_la_simulacion,
+    },
+    {
+      causa: "Precio de ejecución",
+      detalle: "Precio al que Alpaca llenó cada orden contra el cierre que usa la simulación ese día.",
+      valor: c.causas.precio_de_ejecucion,
+    },
+    {
+      causa: "Resto",
+      detalle: "Pesos distintos (ajustes chicos ignorados, órdenes canceladas o sin llenar) y redondeos.",
+      valor: c.causas.resto,
+    },
+  ];
+}
+
+/** Activos que movieron al menos `minimo` (fracción) en alguna de las dos cuentas, del que más
+ * restó al que más sumó (sumando las dos cuentas). */
+export function aportesRelevantes(
+  aportes: ComparacionAlpaca["aporte_por_activo"],
+  minimo = 0.0005
+): ComparacionAlpaca["aporte_por_activo"] {
+  return aportes
+    .filter((a) => Math.abs(a.simulacion_pct) >= minimo || Math.abs(a.alpaca_pct) >= minimo)
+    .sort((a, b) => a.simulacion_pct + a.alpaca_pct - (b.simulacion_pct + b.alpaca_pct));
 }
