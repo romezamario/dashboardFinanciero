@@ -169,6 +169,12 @@ describe("descartarSaltosImposibles", () => {
     expect(r.descartados).toBe(3);
     expect(r.puntos.map((p) => p.valor)).toEqual([99_300, 99_100, 99_212]);
   });
+  it("oculta el hueco de ~US$5k en medio del cierre diario guardado (14–21 oct 2026)", () => {
+    const valores = [100_000, 98_131, 6_620, 5_472, 4_575, 4_577, 4_569, 4_590, 97_156, 97_119];
+    const r = descartarSaltosImposibles(valores.map((valor, i) => ({ t: i, valor })));
+    expect(r.descartados).toBe(6);
+    expect(r.puntos.map((p) => p.valor)).toEqual([100_000, 98_131, 97_156, 97_119]);
+  });
   it("conserva movimientos normales y una serie vacía", () => {
     const puntos = [100, 92, 95, 101].map((valor, i) => ({ t: i, valor }));
     expect(descartarSaltosImposibles(puntos)).toEqual({ puntos, descartados: 0 });

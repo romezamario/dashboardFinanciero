@@ -421,9 +421,15 @@ function SeccionAlpaca({ inicial }: { inicial: CuentaAlpaca }) {
   const leido = historiales[rango];
   const filtrado = useMemo(() => (leido ? descartarSaltosImposibles(leido) : null), [leido]);
   const enVivo = filtrado?.puntos;
-  const guardado = useMemo(() => historialGuardadoComoPuntos(cuenta.historial ?? []), [cuenta.historial]);
+  // El cierre diario guardado viene del mismo portfolio/history de Alpaca, que ya trajo días
+  // imposibles (14–21 oct 2026: ~US$5k entre días de ~US$98k); se filtra igual que el en vivo.
+  const guardado = useMemo(
+    () => descartarSaltosImposibles(historialGuardadoComoPuntos(cuenta.historial ?? [])),
+    [cuenta.historial],
+  );
   const usarGuardado = !enVivo && errorHistorial !== null;
-  const puntosGrafica = enVivo ?? (usarGuardado ? guardado : null);
+  const puntosGrafica = enVivo ?? (usarGuardado ? guardado.puntos : null);
+  const descartados = usarGuardado ? guardado.descartados : (filtrado?.descartados ?? 0);
   return (
     <section className="flex flex-col gap-4">
       <Encabezado
@@ -471,9 +477,9 @@ function SeccionAlpaca({ inicial }: { inicial: CuentaAlpaca }) {
         selector={<Segmentado opciones={OPCIONES_RANGO} valor={rango} onCambiar={setRango} chico />}
         aviso={
           errorHistorial
-            ? `No se pudo leer el historial en vivo: ${errorHistorial} (${usarGuardado ? "se muestra el cierre diario guardado" : "se muestran los últimos datos leídos"}).`
-            : filtrado && filtrado.descartados > 0 && !usarGuardado
-              ? `Se ocultaron ${filtrado.descartados} punto(s) que Alpaca reportó con un valor imposible (más de 30% lejos de las lecturas vecinas); el valor real de la cuenta es el de arriba.`
+            ? `No se pudo leer el historial en vivo: ${errorHistorial} (${usarGuardado ? "se muestra el cierre diario guardado" : "se muestran los últimos datos leídos"}).${descartados > 0 ? ` Se ocultaron ${descartados} día(s) con un valor imposible.` : ""}`
+            : descartados > 0
+              ? `Se ocultaron ${descartados} punto(s) que Alpaca reportó con un valor imposible (más de 30% lejos de las lecturas vecinas); el valor real de la cuenta es el de arriba.`
               : null
         }
       />
