@@ -144,9 +144,27 @@ function appPersonal(edicion: string | undefined): Plugin {
   }
 }
 
+// Versión del build (2026-12-04): la hora en que se compiló. Va en el código (__VERSION_APP__), en
+// /version.json y en <meta name="version-app">; lib/versionApp.ts recarga la app si la publicada es otra.
+const VERSION_APP = new Date().toISOString()
+
+function versionApp(): Plugin {
+  return {
+    name: 'version-app',
+    transformIndexHtml(html) {
+      return html.replace('</head>', `  <meta name="version-app" content="${VERSION_APP}" />\n  </head>`)
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: VERSION_APP }) })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
+  define: { __VERSION_APP__: JSON.stringify(VERSION_APP) },
   plugins: [
+    versionApp(),
     react(),
     tailwindcss(),
     apiLocal(),

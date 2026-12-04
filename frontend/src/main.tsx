@@ -8,6 +8,7 @@ import './index.css'
 import App from './App.tsx'
 import { EDICION, NOMBRE_APP } from './lib/edicion'
 import { esAppInstalada, incrustarIconoApple, prepararAppDeEspacio, recargarAlVolver } from './lib/appInstalada'
+import { vigilarVersion } from './lib/versionApp'
 
 document.title = NOMBRE_APP
 // /salud/ = la app "Salud" para la pantalla de inicio (su propio manifiesto).
@@ -30,4 +31,5 @@ if (import.meta.env.PROD && EDICION === 'personal' && 'serviceWorker' in navigat
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   })
   if (esAppInstalada()) recargarAlVolver()
+  vigilarVersion(__VERSION_APP__)
 }

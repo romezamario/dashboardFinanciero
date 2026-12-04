@@ -14,3 +14,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Hora del build (ISO), la misma que /version.json y <meta name="version-app">. */
+declare const __VERSION_APP__: string;

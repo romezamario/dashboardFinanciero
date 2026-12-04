@@ -279,7 +279,11 @@ the Access cookie gets the login redirect instead of the JSON. `public/sw.js` (r
 navigations network-first with the last `/` as offline fallback, `/assets/*` cache-first (hashed, capped at 120); never touches
 `/api`, `/viajes`, `/macro.json` or other origins, and never caches redirects/non-OK (an expired Access session passes through to its
 login). Bump its `VERSION` to drop old caches. Installed (standalone) there is no reload button, so `lib/appInstalada.ts` (tested)
-reloads the app when it comes back after ≥ 30 min in the background (hash + sessionStorage keep the espacio/tab). Checked in
+reloads the app when it comes back after ≥ 30 min in the background (hash + sessionStorage keep the espacio/tab). **Stale version after closing the app (2026-12-04, Mario: "cuando cierro y vuelvo a abrir, la app se vuelve a una versión anterior")**:
+each build stamps `__VERSION_APP__` (build time; `vite.config.ts` plugin `versionApp` also writes `<meta name="version-app">` in every HTML and `dist/version.json`).
+`lib/versionApp.ts` (tested) fetches `/version.json` with `no-store` on open and whenever the app comes back to the foreground, and if it differs reloads ONCE per
+published version (`sessionStorage["version-app:recargada"]`, so a cached HTML can't loop). `sw.js` v2 fetches navigations with `cache: "no-store"` and caches each
+app's own page (`/tareas/`, `/salud/`) under its own path instead of all under `/`. Tareas shows the loaded version in its ⋯ menu. Checked in
 Playwright (iPhone 13 viewport): manifest loads, SW active, offline reload opens the app. Not yet on a real iPhone.
 
 **Salud looks like a phone app (2026-11-29, Mario: "a la sección de salud dale el look and feel de una aplicación móvil")**:

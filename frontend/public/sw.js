@@ -1,8 +1,9 @@
 // Service worker de la app instalable (edición personal; lo registra main.tsx
 // solo en producción). Hace dos cosas, nada más:
-//  1. Páginas (abrir la app, recargar): primero la red; si no hay conexión,
-//     la última copia de "/" guardada, para que la app abra en vez de mostrar
-//     el error de Safari. Los datos (Supabase) siguen necesitando red.
+//  1. Páginas (abrir la app, recargar): primero la red, sin la caché HTTP (v2,
+//     2026-12-04: la app volvía a una versión anterior); si no hay conexión,
+//     la última copia guardada de esa ruta (o de "/"), para que la app abra en
+//     vez de mostrar el error de Safari. Los datos (Supabase) siguen necesitando red.
 //  2. /assets/* (JS y CSS con huella en el nombre, nunca cambian): de la caché
 //     si ya están, así la app abre rápido y una pestaña vieja no se rompe
 //     después de un deploy.
@@ -11,7 +12,7 @@
 // Cloudflare Access: si la sesión venció, la red responde una redirección al
 // login de Access; se entrega tal cual (no se guarda) y el navegador la sigue.
 
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE_PAGINAS = `paginas-${VERSION}`;
 const CACHE_ASSETS = `assets-${VERSION}`;
 const MAXIMO_ASSETS = 120;
@@ -41,12 +42,13 @@ async function recortar(cache) {
 
 async function pagina(peticion) {
   const cache = await caches.open(CACHE_PAGINAS);
+  const ruta = new URL(peticion.url).pathname;
   try {
-    const respuesta = await fetch(peticion);
-    if (sePuedeGuardar(respuesta)) await cache.put("/", respuesta.clone());
+    const respuesta = await fetch(peticion, { cache: "no-store" });
+    if (sePuedeGuardar(respuesta)) await cache.put(ruta, respuesta.clone());
     return respuesta;
   } catch (error) {
-    const guardada = await cache.match("/");
+    const guardada = (await cache.match(ruta)) ?? (await cache.match("/"));
     if (guardada) return guardada;
     throw error;
   }
