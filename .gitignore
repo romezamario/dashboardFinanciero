@@ -44,4 +44,5 @@ frontend/.vite/
 # en cada deploy/migración. Nunca se edita ni se sube aquí.
 frontend/src/espacios/tareas/
 frontend/public/app/tareas*
+frontend/functions/api/tareas/
 supabase/espacios/tareas/

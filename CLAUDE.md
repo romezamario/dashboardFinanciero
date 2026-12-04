@@ -371,6 +371,11 @@ token or a failed copy fails the job before "Build" (previous deployment stays l
 `db-migrate.yml` (when its migrations change) and `deploy.yml` after each push with ITS secret `TOKEN_TAREAS` (Actions write
 here). iPhone app `/tareas/`: second entry of `APPS_DE_ESPACIO`, and `vite.config.ts`'s `appPersonal` now writes one
 `<carpeta>/index.html` per app (Salud, Tareas; skipped when its manifest isn't in `dist/app/`, e.g. local without the copy).
+**Tareas iCloud calendar (2026-12-04, Mario: see his iCloud events next to his tasks in Hoy/Próximas, via CalDAV with an
+app-specific password)**: `incluir-tareas.sh frontend` also copies the Tareas repo's `funciones/*.ts` → `frontend/functions/api/tareas/`
+(gitignored): `GET /api/tareas/calendario?desde&hasta&zona` reads caldav.icloud.com with the Pages secrets `ICLOUD_USUARIO` /
+`ICLOUD_CONTRASENA_APP`, which the TAREAS repo puts on dashboard-personal itself (its workflow "Calendario de iCloud en el
+Dashboard"; never add them here). Behind `/api`'s owner-only middleware.
 
 **Shared access, personal edition (2026-10-17, user's request: a second user "con las mismas funcionalidades, con excepción de trading y wiki")**:
 the guest signs in with their OWN Supabase Auth user and works on the OWNER's data (read + write). Migration

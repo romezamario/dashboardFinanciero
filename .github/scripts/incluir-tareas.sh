@@ -5,7 +5,9 @@
 # docs/integracion-dashboard.md en el repo Tareas.
 #
 # Uso: TAREAS_DIR=<checkout de Tareas> incluir-tareas.sh frontend|migraciones
-#   frontend    → espacio/ a frontend/src/espacios/tareas/ y app/ a frontend/public/app/
+#   frontend    → espacio/ a frontend/src/espacios/tareas/, app/ a frontend/public/app/ y
+#                 funciones/ a frontend/functions/api/tareas/ (Pages Functions, p. ej. el
+#                 calendario de iCloud; pasan por el middleware de /api: solo el dueño)
 #                 (antes del build: la vista se compila con el Dashboard)
 #   migraciones → supabase/migraciones/ a supabase/espacios/tareas/migraciones/
 #                 (antes de supabase/espacios/aplicar.sh)
@@ -27,6 +29,12 @@ case "$MODO" in
     if [ -d "$ORIGEN/app" ]; then
       # Solo archivos tareas* (manifiesto e íconos de la app /tareas/): nunca pisa los del Dashboard.
       find "$ORIGEN/app" -maxdepth 1 -type f -name 'tareas*' -exec cp {} "$RAIZ/frontend/public/app/" \;
+    fi
+    funciones="$RAIZ/frontend/functions/api/tareas"
+    rm -rf "$funciones"
+    if [ -d "$ORIGEN/funciones" ]; then
+      mkdir -p "$funciones"
+      cp "$ORIGEN"/funciones/*.ts "$funciones/"
     fi
     echo "Tareas: $(find "$destino" -type f | wc -l | tr -d ' ') archivos de la vista copiados."
     ;;
