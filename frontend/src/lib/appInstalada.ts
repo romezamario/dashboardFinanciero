@@ -57,6 +57,15 @@ export const APPS_DE_ESPACIO: readonly AppDeEspacio[] = [
     manifiesto: "/app/salud.webmanifest",
     iconoApple: "/app/salud-apple-touch-icon.png",
   },
+  // Tareas (2026-12-04): el manifiesto y los íconos vienen del repo Tareas (app/),
+  // copiados por .github/scripts/incluir-tareas.sh.
+  {
+    ruta: "/tareas/",
+    espacio: "tareas",
+    nombre: "Tareas",
+    manifiesto: "/app/tareas.webmanifest",
+    iconoApple: "/app/tareas-apple-touch-icon.png",
+  },
 ];
 
 /** La app de espacio que toca a esta ruta ("/salud" o "/salud/…"). */

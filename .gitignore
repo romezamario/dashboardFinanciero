@@ -39,3 +39,9 @@ frontend/.vite/
 
 # Editor / OS
 .DS_Store
+
+# Espacio Tareas: lo copia .github/scripts/incluir-tareas.sh desde el repo Tareas
+# en cada deploy/migración. Nunca se edita ni se sube aquí.
+frontend/src/espacios/tareas/
+frontend/public/app/tareas*
+supabase/espacios/tareas/

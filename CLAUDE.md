@@ -84,9 +84,9 @@ the Términos/Privacidad pages ("destroy is not a function").
 
 **Home page with categories, personal edition (2026-11-08, Mario: "evolucionar el dashboard financiero a un dashboard
 personal")**: after login `App` shows `Inicio.tsx` ("Mi dashboard", one card per `ESPACIOS` entry in `lib/espacios.ts`):
-Finanzas (= the whole existing `Dashboard`), Viajes and Pendientes (`disponible: false`, "Próximamente" placeholders —
-build them as new espacios). No router: the hash picks the espacio (`espacioDeHash`: `#finanzas`, `#viajes`,
-`#pendientes`; `#wiki-…` counts as finanzas; anything else = inicio), so Back works. `Dashboard` gets `onIrAInicio`
+Finanzas (= the whole existing `Dashboard`) and one card per espacio (a manifest without `cargar` shows under
+"Próximamente"). The "Pendientes" placeholder was replaced by the Tareas espacio on 2026-12-04. No router: the hash picks the espacio (`espacioDeHash`: `#finanzas`, `#viajes`,
+`#tareas`; `#wiki-…` counts as finanzas; anything else = inicio), so Back works. `Dashboard` gets `onIrAInicio`
 (header "← Inicio", title "Finanzas", also on its loading/error screens) and, when leaving the Wiki, rewrites the hash to
 `#finanzas` instead of clearing it. Once opened, the Dashboard stays mounted (`hidden`) while on the home page, so
 tab/filters/data survive. Producto edition unchanged (straight to `Dashboard`, no `onIrAInicio`). Tested in
@@ -313,7 +313,7 @@ estarán trabajándose en paralelo, pero publicarán en la misma página")**: ea
 `frontend/src/espacios/<id>/`, and nothing else in the shell has to change to add it. Contract:
 - `espacio.ts` — default export `ManifiestoEspacio` (`lib/espacios.ts`): `id` (= folder name = hash `#<id>`, lowercase
   `[a-z][a-z0-9-]*`, not `finanzas`/`inicio`), `nombre`, `descripcion` (one line), `orden` (Finanzas 0, Trading 10, Salud 20,
-  Viajes 30, Pendientes 40 — leave gaps), `icono` (SVG path `d` strings, 24×24 box, 1.75 stroke, no fill), `soloDueno`
+  Viajes 30, Tareas 40 — leave gaps), `icono` (SVG path `d` strings, 24×24 box, 1.75 stroke, no fill), `soloDueno`
   (hidden for shared-access guests), `cargar: () => import("./Vista")`. Keep it light (no heavy imports): `lib/espacios.ts`
   loads every manifest eagerly with `import.meta.glob("../espacios/*/espacio.ts")`; the view is its own lazy chunk. No
   `cargar` = card under "Próximamente" and its hash opens the home page. Invalid/duplicate ids are skipped with a warning.
@@ -330,7 +330,7 @@ estarán trabajándose en paralelo, pero publicarán en la misma página")**: ea
 Current state: `trading/` (Vista = `MarcoEspacio` + the existing `components/AnalisisTecnicoTab.tsx`, `soloDueno`; the Trading
 tab was REMOVED from Finanzas when `onIrAInicio` is set — i.e. always in personal; its components/lib files still live in
 `components/`/`lib/` and can move into the folder later), `salud/` (everything in the folder: `Vista.tsx`, `salud.ts`, charts and indicators),
-`viajes/` (below) and `pendientes/` (placeholder). Tested in `lib/espacios.test.ts` (ordering, invalid ids, every folder registers, hash rules).
+`viajes/` (below) and `tareas/` (copied from its repo at deploy, below; NOT in git here). Tested in `lib/espacios.test.ts` (ordering, invalid ids, every folder registers, hash rules).
 
 **Viajes espacio (2026-11-24, Mario: "conéctalo a mi Dashboard personal" + "no quiero tener 2 direcciones. Todo queda en
 Dashboard personal")**: the trips live in the separate app `romezamario/GestionViajes` ("Bitácora de viajes", static page + Pages
@@ -357,6 +357,20 @@ could open `/viajes/api/trips` (all trips, passport docs, tickets) directly. `in
 `.github/scripts/viajes-middleware.ts` to `functions/viajes/_middleware.ts`: the owner list (`CORREOS_TRADING`, else its default) PLUS
 `CORREOS_VIAJES` (extra people who view AND edit Viajes; GitHub secret → Pages secret via deploy.yml's secrets loop; Mario 2026-11-27) pass; no Access header = 403 except on localhost; `/viajes/compartir/*` (public share link, Bypass in Access) is skipped.
 GestionViajes must not ship its own `functions/_middleware.*` (the script fails if it does).
+**Tareas espacio (2026-12-04, Mario: "este proyecto será otra integración"; decisions: code in its own repo, data in
+Supabase, owner only, secciones + etiquetas, no subtareas, no reminders, own iPhone app)**: the code lives in the PRIVATE
+repo `romezamario/Tareas` (its CLAUDE.md + `docs/integracion-dashboard.md` are the contract). Hybrid of Viajes and Salud:
+`deploy.yml` checks Tareas out with `TOKEN_AGENTE` (Mario's read-only token over all his repos, the same one Trading uses)
+BEFORE "Build" and `.github/scripts/incluir-tareas.sh frontend` copies `espacio/` → `frontend/src/espacios/tareas/` (compiled
+with the shell, uses `MarcoEspacio`, `supabase.schema("tareas")`, `soloDueno`) and `app/tareas*` → `frontend/public/app/`;
+`db-migrate.yml` does the same with `incluir-tareas.sh migraciones` (`supabase/migraciones/` → `supabase/espacios/tareas/migraciones/`)
+right before `aplicar.sh`, so schema `tareas` is applied like any espacio (RLS `auth.uid()`; its isolation test
+`aislamiento_tareas.sql` runs in the Tareas repo's CI, which also builds this whole frontend with the espacio inside and runs
+every test here). The copied paths are in `.gitignore`: **never edit or commit them here**; edit in the Tareas repo. A missing
+token or a failed copy fails the job before "Build" (previous deployment stays live). The Tareas repo's `publicar.yml` dispatches
+`db-migrate.yml` (when its migrations change) and `deploy.yml` after each push with ITS secret `TOKEN_TAREAS` (Actions write
+here). iPhone app `/tareas/`: second entry of `APPS_DE_ESPACIO`, and `vite.config.ts`'s `appPersonal` now writes one
+`<carpeta>/index.html` per app (Salud, Tareas; skipped when its manifest isn't in `dist/app/`, e.g. local without the copy).
 
 **Shared access, personal edition (2026-10-17, user's request: a second user "con las mismas funcionalidades, con excepción de trading y wiki")**:
 the guest signs in with their OWN Supabase Auth user and works on the OWNER's data (read + write). Migration
@@ -1822,8 +1836,8 @@ commits:
   Supabase Auth's Site URL/Redirect URLs set to it. A second Access app protects only `/viajes/compartir`; the prepare script
   ignores apps whose domain has a path.
   **Secrets rule (Mario, 2026-11-29): each section's repo owns its secrets and pushes them to `dashboard-personal` itself**
-  (GestionViajes → `FLIGHTS_KEY`, trading-agent → `ALPACA_*`); don't ask for them as secrets of THIS repo. Only what this site
-  needs to read another repo stays here (`TOKEN_VIAJES`, `TOKEN_AGENTE`). Pages env vars set by hand on a project die with it:
+  (GestionViajes → `FLIGHTS_KEY`, trading-agent → `ALPACA_*`, Tareas → `TOKEN_TAREAS` to dispatch our deploy); don't ask for them as secrets of THIS repo. Only what this site
+  needs to read another repo stays here (`TOKEN_VIAJES`, `TOKEN_AGENTE` — the latter also reads Tareas). Pages env vars set by hand on a project die with it:
   when a Pages project is replaced, list its variables first. Each section repo's CLAUDE.md says which secrets it owns.
 
 All workflows pin action versions that run natively on Node 24 (`actions/checkout@v5`,

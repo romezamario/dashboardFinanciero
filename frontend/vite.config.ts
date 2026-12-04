@@ -116,21 +116,30 @@ function appPersonal(edicion: string | undefined): Plugin {
       ].join('\n    ')
       return html.replace('<title>Mi dashboard</title>', `<title>Mi dashboard</title>\n    ${cabeza}`)
     },
-    // App "Salud" para la pantalla de inicio (2026-11-29): su propio
-    // salud/index.html con el manifiesto de Salud desde el HTML. Safari lee
-    // el manifiesto (y su start_url) al cargar la página; cambiarlo después
-    // con JS no basta: la app quedaba con start_url "/" y abría el inicio.
+    // Apps de espacio para la pantalla de inicio (Salud 2026-11-29, Tareas
+    // 2026-12-04): cada una con su propio <ruta>/index.html y su manifiesto
+    // desde el HTML. Safari lee el manifiesto (y su start_url) al cargar la
+    // página; cambiarlo después con JS no basta: la app quedaba con start_url
+    // "/" y abría el inicio. Misma lista que APPS_DE_ESPACIO (lib/appInstalada.ts).
     writeBundle(opciones) {
       if (edicion === 'producto' || !opciones.dir) return
       const indice = path.join(opciones.dir, 'index.html')
       if (!fs.existsSync(indice)) return
-      const html = fs.readFileSync(indice, 'utf8')
-        .replace('/app/manifest.webmanifest', '/app/salud.webmanifest')
-        .replace('/app/apple-touch-icon.png', '/app/salud-apple-touch-icon.png')
-        .replace('content="Mi dashboard"', 'content="Salud"')
-        .replace('<title>Mi dashboard</title>', '<title>Salud</title>')
-      fs.mkdirSync(path.join(opciones.dir, 'salud'), { recursive: true })
-      fs.writeFileSync(path.join(opciones.dir, 'salud', 'index.html'), html)
+      const base = fs.readFileSync(indice, 'utf8')
+      for (const { carpeta, nombre } of [
+        { carpeta: 'salud', nombre: 'Salud' },
+        { carpeta: 'tareas', nombre: 'Tareas' },
+      ]) {
+        // Tareas se copia desde su repo en el deploy: sin sus íconos (p. ej. en local) no hay app.
+        if (!fs.existsSync(path.join(opciones.dir, 'app', `${carpeta}.webmanifest`))) continue
+        const html = base
+          .replace('/app/manifest.webmanifest', `/app/${carpeta}.webmanifest`)
+          .replace('/app/apple-touch-icon.png', `/app/${carpeta}-apple-touch-icon.png`)
+          .replace('content="Mi dashboard"', `content="${nombre}"`)
+          .replace('<title>Mi dashboard</title>', `<title>${nombre}</title>`)
+        fs.mkdirSync(path.join(opciones.dir, carpeta), { recursive: true })
+        fs.writeFileSync(path.join(opciones.dir, carpeta, 'index.html'), html)
+      }
     },
   }
 }

@@ -8,6 +8,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/espacios/**"
       - ".github/workflows/db-migrate.yml"
+      - ".github/scripts/incluir-tareas.sh"
   workflow_dispatch: {}
 
 jobs:
@@ -78,6 +79,21 @@ jobs:
             "https://api.supabase.com/v1/projects/$PROYECTO/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @-)
           if [ "${codigo:0:1}" != "2" ]; then echo "::error::No se pudo guardar la URL (HTTP $codigo)."; exit 1; fi
+
+      # Las migraciones del espacio Tareas viven en su repo (romezamario/Tareas);
+      # se copian a supabase/espacios/tareas/ y las aplica aplicar.sh como las demás.
+      - name: Traer Tareas
+        uses: actions/checkout@v5
+        with:
+          repository: romezamario/Tareas
+          token: ${{ secrets.TOKEN_AGENTE }}
+          path: _tareas
+          persist-credentials: false
+
+      - name: Incluir migraciones de Tareas
+        env:
+          TAREAS_DIR: _tareas
+        run: bash .github/scripts/incluir-tareas.sh migraciones
 
       - name: Migraciones de espacios (solo personal)
         env:
