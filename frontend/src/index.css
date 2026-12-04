@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Espacios copiados de otros repos al desplegar (están en .gitignore y Tailwind v4 no escanea
+   archivos ignorados): se declaran a mano para que sus clases se generen. */
+@source "./espacios/tareas";
+
 :root {
   color-scheme: light;
   --surface-1: #fcfcfb;
