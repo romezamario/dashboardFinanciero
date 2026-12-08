@@ -2,7 +2,7 @@
 // indicadores.ts. Mismas piezas y colores por rol que GraficasSalud.tsx.
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { DISPARO_TOOLTIP } from "./experiencia";
+import { DISPARO_TOOLTIP, posicionHora18 } from "./experiencia";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { EJE, fechaCorta, horaDe, horaDecimal, horasMin } from "./formatoSalud";
 import {
@@ -41,20 +41,25 @@ export function BloquesSueno({ dia }: { dia: DiaSalud | undefined }) {
   return (
     <div>
       <div className="relative h-8 rounded-md" style={{ background: "var(--page-plane)" }} role="img" aria-label="Bloques de sueño del día">
-        {periodos.map((p) =>
-          p.inicio == null || p.fin == null ? null : (
+        {periodos.map((p, i) => {
+          // Sin hora unix (pasó con datos de prueba), se ubica con "HH:MM".
+          const izq = p.inicio != null ? enFranja(p.inicio) : posicionHora18(p.start);
+          let der = p.fin != null ? enFranja(p.fin) : posicionHora18(p.end);
+          if (izq === null || der === null) return null;
+          if (der < izq) der = 100;
+          return (
             <div
-              key={p.inicio}
+              key={p.inicio ?? `${p.start}-${i}`}
               className="absolute top-1 bottom-1 rounded"
-              title={`${p.principal ? "Noche" : "Siesta / bloque"}: ${p.start ?? horaDe(p.inicio, zona)}–${p.end ?? horaDe(p.fin, zona)}`}
+              title={`${p.principal ? "Noche" : "Siesta / bloque"}: ${p.start ?? horaDe(p.inicio!, zona)}–${p.end ?? horaDe(p.fin!, zona)}`}
               style={{
-                left: `${enFranja(p.inicio)}%`,
-                width: `max(3px, ${enFranja(p.fin) - enFranja(p.inicio)}%)`,
+                left: `${izq}%`,
+                width: `max(3px, ${der - izq}%)`,
                 background: p.principal ? "var(--series-1)" : "var(--series-4)",
               }}
             />
-          )
-        )}
+          );
+        })}
       </div>
       <div className="mt-1 flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
         {[0, 6, 12, 18, 24].map((h) => (

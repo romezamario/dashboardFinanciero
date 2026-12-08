@@ -94,3 +94,38 @@ export function useDeslizar(ref: RefObject<HTMLElement | null>, alDeslizar: (pas
     };
   }, [ref]);
 }
+
+// ----------------------------------- mejoras de UX/UI del 2026-12-08
+
+/** "Hoy" / "Ayer" / "sáb 28 nov". Con `noche`, la noche que terminó hoy es
+ * "Anoche" y las demás van con su fecha. */
+export function fechaHumana(fecha: string, hoy: string, noche = false): string {
+  if (fecha === hoy) return noche ? "Anoche" : "Hoy";
+  const ayer = new Date(`${hoy}T12:00:00`);
+  ayer.setDate(ayer.getDate() - 1);
+  const isoAyer = `${ayer.getFullYear()}-${String(ayer.getMonth() + 1).padStart(2, "0")}-${String(ayer.getDate()).padStart(2, "0")}`;
+  if (fecha === isoAyer && !noche) return "Ayer";
+  return fechaLarga(fecha);
+}
+
+const sumarDias = (fecha: string, n: number) => {
+  const x = new Date(`${fecha}T12:00:00`);
+  x.setDate(x.getDate() + n);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
+
+/** 7 días seguidos alrededor de la noche elegida para la tira de noches: la
+ * elegida queda en medio cuando hay noches después; si no, a la derecha.
+ * `ultima` = el último día con datos. */
+export function ventanaNoches(seleccion: string, ultima: string): string[] {
+  const fin = [sumarDias(seleccion, 3), ultima > seleccion ? ultima : seleccion].sort()[0];
+  return Array.from({ length: 7 }, (_, i) => sumarDias(fin, i - 6));
+}
+
+/** Posición (0–100 %) de una hora "HH:MM" en la franja de 18:00 a 18:00, para
+ * dibujar un bloque de sueño que llegó sin hora unix. */
+export function posicionHora18(hhmm?: string | null): number | null {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return null;
+  const [h, m] = hhmm.split(":").map(Number);
+  return ((((h - 18 + 24) % 24) * 60 + m) / 1440) * 100;
+}

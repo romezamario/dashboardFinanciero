@@ -13,7 +13,8 @@ export type Pestana =
   | "actividad"
   | "relaciones"
   | "viajes"
-  | "colector";
+  | "colector"
+  | "mas";
 
 export const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: "hoy", etiqueta: "Hoy" },
@@ -26,6 +27,7 @@ export const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: "relaciones", etiqueta: "Relaciones" },
   { id: "viajes", etiqueta: "Viajes" },
   { id: "colector", etiqueta: "Colector" },
+  { id: "mas", etiqueta: "Más" },
 ];
 
 export type Grupo = "hoy" | "sueno" | "corazon" | "actividad" | "mas";
@@ -60,7 +62,10 @@ export const GRUPOS: { id: Grupo; etiqueta: string; pestanas: { id: Pestana; eti
   {
     id: "mas",
     etiqueta: "Más",
+    // "mas" = la lista (2026-12-08, Mario aprobó "Más como lista de iOS"): de
+    // ahí se entra a cada vista, que muestra "‹ Más" para volver.
     pestanas: [
+      { id: "mas", etiqueta: "Más" },
       { id: "relaciones", etiqueta: "Relaciones" },
       { id: "viajes", etiqueta: "Viajes" },
       { id: "colector", etiqueta: "Colector" },
@@ -76,6 +81,8 @@ export function grupoDe(pestana: Pestana): (typeof GRUPOS)[number] {
  * última que viste de ese grupo (o su primera). */
 export function pestanaAlTocarGrupo(grupo: Grupo, actual: Pestana, ultimas: Partial<Record<Grupo, Pestana>>): Pestana {
   const g = GRUPOS.find((x) => x.id === grupo) ?? GRUPOS[0];
+  // Como en iOS: tocar "Más" estando dentro de una de sus vistas vuelve a la lista.
+  if (grupo === "mas" && g.pestanas.some((p) => p.id === actual)) return "mas";
   if (g.pestanas.some((p) => p.id === actual)) return actual;
   const ultima = ultimas[grupo];
   return ultima && g.pestanas.some((p) => p.id === ultima) ? ultima : g.pestanas[0].id;

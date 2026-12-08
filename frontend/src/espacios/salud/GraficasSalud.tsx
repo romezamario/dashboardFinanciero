@@ -37,12 +37,10 @@ import {
   relojDesde18,
   segmentosHipnograma,
   serieNoche,
-  tarjetasHoy,
   tendencia,
   type DiaSalud,
   type Fase,
   type LecturaBateria,
-  type Tarjeta,
 } from "./salud";
 import { desplazarMes, semanasDelMes, tituloMes } from "../../lib/gastosCorreo";
 import { estadoNoche } from "./indicadores";
@@ -129,60 +127,6 @@ export function Caja({ titulo, lineas }: { titulo: string; lineas: (string | nul
 }
 
 const leyendaFases = ORDEN_FASES.map((f) => ({ color: COLOR_FASE[f], texto: NOMBRE_FASE[f] }));
-
-// ------------------------------------------------------ 1. tarjetas "Hoy"
-
-function formatoValor(t: Tarjeta): string {
-  if (t.valor === null) return "—";
-  if (t.metrica.clave === "sueno" || t.metrica.clave === "deuda") return horasMin(Math.max(0, t.valor));
-  if (t.metrica.clave === "temp") return `${t.valor.toFixed(1)} °C`;
-  if (t.metrica.clave === "pasos") return Math.round(t.valor).toLocaleString("es-MX");
-  return `${Math.round(t.valor)} ${t.metrica.unidad}`;
-}
-
-export function TarjetasHoy({ dias }: { dias: readonly DiaSalud[] }) {
-  const tarjetas = useMemo(() => tarjetasHoy(dias), [dias]);
-  return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-      {tarjetas.map((t) => {
-        const bueno = t.cambio === null || t.metrica.mejorAlto === null ? null : (t.cambio > 0) === t.metrica.mejorAlto;
-        const decimales = t.metrica.clave === "temp" ? 1 : 0;
-        return (
-          <li key={t.metrica.clave} className="tarjeta rounded-lg p-3">
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              {t.metrica.nombre}
-            </p>
-            <p className="mt-1 text-lg font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>
-              {formatoValor(t)}
-            </p>
-            <p className="mt-0.5 text-xs tabular-nums" style={{ color: "var(--text-muted)" }}>
-              {t.valor === null ? (
-                "Sin datos aún"
-              ) : t.cambio === null ? (
-                "Sin historial para comparar"
-              ) : (
-                <>
-                  <span
-                    style={{
-                      color: bueno === null ? "var(--text-secondary)" : bueno ? "var(--status-good)" : "var(--status-critical)",
-                    }}
-                    aria-label={bueno === null ? undefined : bueno ? "mejor que tu normal" : "peor que tu normal"}
-                  >
-                    {t.cambio >= 0 ? "▲" : "▼"}{" "}
-                    {t.metrica.clave === "pasos"
-                      ? Math.round(Math.abs(t.cambio)).toLocaleString("es-MX")
-                      : `${Math.abs(t.cambio).toFixed(decimales)}${t.metrica.unidad === "%" ? " pts" : t.metrica.unidad ? ` ${t.metrica.unidad}` : ""}`}
-                  </span>{" "}
-                  vs. tu normal
-                </>
-              )}
-            </p>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 // ------------------------------------------------- batería del anillo
 

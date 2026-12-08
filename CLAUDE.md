@@ -305,6 +305,18 @@ dot green < 2 h / yellow < 6 h / red, "Actualizado hace X" (exact time in `title
 `trigger={DISPARO_TOOLTIP}` ("click" on touch screens, so the value stays) and trends start at 7 days on phones (30 on sm+).
 (6) `Siluetas` (pulse skeletons) replace "Cargando…". (7) `Panel` notes are folded behind an "i" button below 640 px (always shown on sm+).
 Checked in Playwright with mocked Supabase (iPhone 13 dark/light, swipe, no overflow).
+**Salud UX/UI pass 2 (2026-12-08, Mario approved all 12 proposals: "Aplica todas las mejoras")**: proposal doc https://claude.ai/artifact/B7KeZWiRJG5yS2EPLCWHZ6.
+Hoy: rings first, `AvisoResumenListo` is a small pill, battery is `PildoraBateria` in the top bar (`MarcoSalud` `derecha`; the full battery card
+lives only in Colector), `ParaHoy` (rules in `consejo.ts` `paraHoy`: HRV < band / RHR > band / temp ≥ +0.5 °C → "descansa"; ≥ 2 of the last 3
+nights < 7 h → sleep early with `horaSugeridaDormir` = median bedtime of 14 days − 30 min; yesterday's stress ≥ 30 % mentioned) and `VsNormal`
+(`vsNormal`, same bands as `tendencia`) replaced `TarjetasHoy` (deleted). Noche: `SemanaNoches` (7 nights around the chosen one, `ventanaNoches`),
+`ResumenNoche`, panels without data are hidden and one line says why (`avisoNoche` in Vista), the month calendar is inside "Ver el mes completo".
+`BloquesSueno` places blocks without unix times from "HH:MM" (`posicionHora18`). Dates via `fechaHumana` ("Hoy", "Ayer", "Anoche", "sáb 28 nov").
+`EstadoSubida` and the battery pill open Colector. Corazón/Temperatura/Actividad metrics are `TarjetaTendencia` (value + band + mini line; tap
+opens the full chart; open by default on sm+). Period = `Segmentado` (7 d … Todo). Desktop uses the same 5 groups (`GruposEscritorio`) + `SubPestanas`
+instead of the 10-tab row. "Más" is a list (`MenuMas`, new Pestana `"mas"`; its views show "‹ Más"; tapping Más inside one returns to the list);
+the theme button moved there on phones. All in `HoySalud.tsx`, `consejo.ts` (tested in `consejo.test.ts`), `AppMovil.tsx`. Checked in Playwright
+with mocked Supabase (iPhone 13 dark/light, 1280 light; no overflow, no console errors).
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
 like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the

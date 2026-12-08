@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { estadoSubida, fechaLarga, fechaVecina, useDeslizar, type NivelSubida } from "./experiencia";
+import { estadoSubida, fechaHumana, fechaVecina, useDeslizar, type NivelSubida } from "./experiencia";
+import { nivelBateria, haceCuanto, type LecturaBateria } from "./salud";
 import { AMARILLO_AVISO } from "./formatoSalud";
 import { BotonTema } from "../../components/BotonTema";
 import { supabase } from "../../lib/supabase";
@@ -46,10 +47,13 @@ const FONDO_TRANSLUCIDO = "color-mix(in srgb, var(--page-plane) 82%, transparent
 export function MarcoSalud({
   onIrAInicio,
   subtitulo,
+  derecha,
   children,
 }: {
   onIrAInicio: () => void;
   subtitulo?: ReactNode;
+  /** Esquina derecha de la barra fija del celular (la pila del anillo). */
+  derecha?: ReactNode;
   children: ReactNode;
 }) {
   const [conSombra, setConSombra] = useState(false);
@@ -90,9 +94,8 @@ export function MarcoSalud({
             >
               Salud
             </span>
-            <div className="justify-self-end">
-              <BotonTema soloIconoEnMovil />
-            </div>
+            {/* El tema pasó a la lista "Más" (2026-12-08); aquí queda la pila. */}
+            <div className="justify-self-end pr-2">{derecha}</div>
           </div>
         </div>
         <div className="hidden flex-wrap items-center justify-between gap-2 px-6 py-4 sm:flex" style={{ borderBottom: "1px solid var(--border)" }}>
@@ -110,6 +113,7 @@ export function MarcoSalud({
             </h1>
           </div>
           <div className="flex items-center gap-4">
+            {derecha}
             {subtitulo}
             <BotonTema soloIconoEnMovil />
             <button onClick={() => supabase.auth.signOut()} className="whitespace-nowrap rounded-full px-3 py-1 text-xs" style={{ color: "var(--text-secondary)" }}>
@@ -167,14 +171,131 @@ export function BarraInferior({ pestana, onGrupo }: { pestana: Pestana; onGrupo:
   );
 }
 
-/** Selector de las vistas de un grupo (solo celular, si tiene más de una). */
+/** Selector de las vistas de un grupo, si tiene más de una. "Más" no lo usa:
+ * es una lista, y sus vistas muestran "‹ Más" para volver. */
 export function SubPestanas({ pestana, onCambiar }: { pestana: Pestana; onCambiar: (p: Pestana) => void }) {
   const grupo = grupoDe(pestana);
+  if (grupo.id === "mas") {
+    if (pestana === "mas") return null;
+    return (
+      <button onClick={() => onCambiar("mas")} className="-ml-1 flex h-9 items-center gap-0.5 rounded-lg px-1 text-sm" style={{ color: "var(--marca)" }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        Más
+      </button>
+    );
+  }
   if (grupo.pestanas.length < 2) return null;
   return (
-    <div className="sm:hidden [&>div]:flex [&>div]:w-full [&_button]:flex-1">
+    <div className="[&>div]:flex [&>div]:w-full [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none">
       <Segmentado opciones={grupo.pestanas} valor={pestana} onCambiar={onCambiar} />
     </div>
+  );
+}
+
+/** En pantallas grandes, los mismos 5 grupos que la barra inferior del celular
+ * (antes eran 10 pestañas en fila). */
+export function GruposEscritorio({ pestana, onGrupo }: { pestana: Pestana; onGrupo: (g: Grupo) => void }) {
+  const activo = grupoDe(pestana).id;
+  return (
+    <nav className="hidden gap-1 sm:flex" aria-label="Secciones de Salud">
+      {GRUPOS.map((g) => {
+        const esActivo = g.id === activo;
+        return (
+          <button
+            key={g.id}
+            onClick={() => onGrupo(g.id)}
+            aria-current={esActivo ? "page" : undefined}
+            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium"
+            style={{
+              background: esActivo ? "color-mix(in srgb, var(--marca) 12%, var(--surface-1))" : "transparent",
+              color: esActivo ? "var(--marca)" : "var(--text-secondary)",
+              border: `1px solid ${esActivo ? "var(--marca)" : "transparent"}`,
+            }}
+          >
+            <span className="scale-75">
+              <Icono grupo={g.id} />
+            </span>
+            {g.etiqueta}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+const DESCRIPCION_MAS: Partial<Record<Pestana, string>> = {
+  relaciones: "Cómo se afectan tu estrés, tu sueño y tu HRV",
+  viajes: "Antes, durante y después de cada viaje",
+  colector: "Lecturas de la laptop, huecos y batería",
+};
+
+/** "Más" como lista de iOS: sus vistas y el tema. */
+export function MenuMas({ onCambiar }: { onCambiar: (p: Pestana) => void }) {
+  const grupo = GRUPOS.find((g) => g.id === "mas")!;
+  return (
+    <div className="space-y-4">
+      <ul className="tarjeta divide-y overflow-hidden rounded-2xl sm:rounded-lg" style={{ borderColor: "var(--border)" }}>
+        {grupo.pestanas
+          .filter((p) => p.id !== "mas")
+          .map((p) => (
+            <li key={p.id} style={{ borderColor: "var(--border)" }}>
+              <button onClick={() => onCambiar(p.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+                <span>
+                  <span className="block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                    {p.etiqueta}
+                  </span>
+                  <span className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    {DESCRIPCION_MAS[p.id]}
+                  </span>
+                </span>
+                <span className="text-lg" style={{ color: "var(--text-muted)" }} aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+      </ul>
+      <div className="tarjeta flex items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:rounded-lg">
+        <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+          Apariencia
+        </span>
+        <BotonTema />
+      </div>
+      <button onClick={() => supabase.auth.signOut()} className="w-full rounded-2xl px-4 py-3 text-sm sm:hidden tarjeta" style={{ color: "var(--status-critical)" }}>
+        Cerrar sesión
+      </button>
+    </div>
+  );
+}
+
+const COLOR_PILA = { ok: "var(--status-good)", baja: AMARILLO_AVISO, critica: "var(--status-critical)" } as const;
+
+/** Píldora con la batería del anillo; baja o crítica lo dice con texto. */
+export function PildoraBateria({ ultima, onTocar }: { ultima: LecturaBateria | null | undefined; onTocar?: () => void }) {
+  if (!ultima) return null;
+  const nivel = nivelBateria(ultima.pct);
+  return (
+    <button
+      onClick={onTocar}
+      className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums"
+      style={{
+        border: `1px solid ${nivel === "ok" ? "var(--border)" : COLOR_PILA[nivel]}`,
+        background: nivel === "ok" ? "var(--surface-1)" : `color-mix(in srgb, ${COLOR_PILA[nivel]} 18%, var(--surface-1))`,
+        color: "var(--text-primary)",
+      }}
+      title={`Batería del anillo: ${ultima.pct}%${ultima.cargando ? ", cargando" : ""}, leída ${haceCuanto(ultima.en)}`}
+      aria-label={`Batería del anillo ${ultima.pct}%${nivel !== "ok" ? ", baja" : ""}`}
+    >
+      <svg width="20" height="11" viewBox="0 0 20 11" aria-hidden="true">
+        <rect x="0.75" y="0.75" width="16" height="9.5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.7" />
+        <rect x="17.5" y="3.5" width="1.75" height="4" rx="0.8" fill="currentColor" opacity="0.7" />
+        <rect x="2.5" y="2.5" width={Math.max(1, (12.5 * Math.max(0, Math.min(100, ultima.pct))) / 100)} height="6" rx="1.2" fill={COLOR_PILA[nivel]} />
+      </svg>
+      {ultima.pct}%{ultima.cargando ? " ⚡" : ""}
+      {nivel !== "ok" && <span>{nivel === "critica" ? "· cárgalo ya" : "· baja"}</span>}
+    </button>
   );
 }
 
@@ -268,7 +389,7 @@ const TITULO_SUBIDA: Record<NivelSubida, string> = {
 };
 
 /** Punto de color + "Actualizado hace X" de la última subida buena de la laptop. */
-export function EstadoSubida({ fecha }: { fecha: string }) {
+export function EstadoSubida({ fecha, onTocar }: { fecha: string; onTocar?: () => void }) {
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setAhora(Date.now()), 60000);
@@ -278,11 +399,17 @@ export function EstadoSubida({ fecha }: { fecha: string }) {
   const { nivel, texto } = estadoSubida(fecha, ahora);
   const exacta = new Date(fecha).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
   return (
-    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs" style={{ color: nivel === "al-dia" ? "var(--text-muted)" : "var(--text-primary)" }} title={`${TITULO_SUBIDA[nivel]} Última subida: ${exacta}`}>
+    <button
+      onClick={onTocar}
+      className="flex items-center gap-1.5 whitespace-nowrap rounded-full py-1 text-xs"
+      style={{ color: nivel === "al-dia" ? "var(--text-muted)" : "var(--text-primary)" }}
+      title={`${TITULO_SUBIDA[nivel]} Última subida: ${exacta}. Toca para ver el colector.`}
+    >
       <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_SUBIDA[nivel] }} aria-hidden="true" />
       {nivel === "vieja" && <span className="sr-only">Atención: </span>}
       {texto}
-    </span>
+      {onTocar && <span aria-hidden="true">›</span>}
+    </button>
   );
 }
 
@@ -294,6 +421,7 @@ export function SelectorDia({
   onCambiar,
   titulo,
   hoy,
+  noche = false,
   children,
 }: {
   fechas: readonly string[];
@@ -301,6 +429,8 @@ export function SelectorDia({
   onCambiar: (f: string) => void;
   titulo?: string;
   hoy?: string;
+  /** La fecha es la de una noche ("Anoche" en vez de "Hoy"). */
+  noche?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -320,7 +450,7 @@ export function SelectorDia({
         </button>
         <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           {titulo && <span style={{ color: "var(--text-secondary)" }}>{titulo} </span>}
-          {valor === hoy ? "Hoy" : fechaLarga(valor)}
+          {fechaHumana(valor, hoy ?? "", noche)}
         </span>
         <button className={boton} style={{ color: "var(--marca)" }} disabled={!siguiente} onClick={() => ir(1)} aria-label="Día siguiente">
           ›

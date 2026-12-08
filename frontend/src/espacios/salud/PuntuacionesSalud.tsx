@@ -2,7 +2,7 @@
 // Cálculo en puntuaciones.ts y en indicadores.ts (recuperación).
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { DISPARO_TOOLTIP } from "./experiencia";
+import { DISPARO_TOOLTIP, fechaHumana, fechaLarga } from "./experiencia";
 import { Caja, Leyenda, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, EJE, fechaCorta } from "./formatoSalud";
 import { FORMULA_RECUPERACION, nocheSinSenales, recuperacion } from "./indicadores";
@@ -185,7 +185,7 @@ export function PuntuacionesHoy({ dias, hoy, fecha }: { dias: readonly DiaSalud[
       <div className="mt-3">
         {abierto === "sueno" &&
           (sueno ? (
-            <Tarjeta titulo="Sueño" puntaje={sueno.puntaje} nivel={TEXTO_NIVEL[sueno.nivel]} pie={`Noche que terminó el ${fechaCorta(sueno.fecha)}`} componentes={sueno.componentes} />
+            <Tarjeta titulo="Sueño" puntaje={sueno.puntaje} nivel={TEXTO_NIVEL[sueno.nivel]} pie={sueno.fecha === hoy ? "Anoche" : `Noche que terminó el ${fechaLarga(sueno.fecha)}`} componentes={sueno.componentes} />
           ) : (
             <Vacio>Sin noche con duración medida ese día.</Vacio>
           ))}
@@ -195,13 +195,13 @@ export function PuntuacionesHoy({ dias, hoy, fecha }: { dias: readonly DiaSalud[
               titulo="Recuperación"
               puntaje={recup.puntaje}
               nivel={TEXTO_RECUPERACION[recup.nivel]}
-              pie={`${fechaCorta(recup.fecha)} · ${recup.nochesBase} noches de base${recup.nochesBase < 7 ? " (aún aproximado)" : ""}`}
+              pie={`${fechaHumana(recup.fecha, hoy)} · ${recup.nochesBase} noches de base${recup.nochesBase < 7 ? " (aún aproximado)" : ""}`}
               componentes={recup.factores}
             />
           ) : (
             <Vacio>
               {nocheSinSenales(ultima)
-                ? `La noche del ${fechaCorta(ultima!.fecha)} no trae HRV, FC en reposo ni temperatura: no hay con qué comparar.`
+                ? `La noche del ${fechaLarga(ultima!.fecha)} no trae HRV, FC en reposo ni temperatura: no hay con qué comparar.`
                 : "Aparece cuando hay al menos 3 noches anteriores con HRV, FC en reposo o temperatura."}
             </Vacio>
           ))}
@@ -211,7 +211,7 @@ export function PuntuacionesHoy({ dias, hoy, fecha }: { dias: readonly DiaSalud[
               titulo="Actividad"
               puntaje={actividad.puntaje}
               nivel={TEXTO_NIVEL[actividad.nivel]}
-              pie={actividad.fecha === hoy ? "Hoy, hasta ahora (sube conforme te mueves)" : `Día ${fechaCorta(actividad.fecha)}`}
+              pie={actividad.fecha === hoy ? "Hoy, hasta ahora (sube conforme te mueves)" : fechaHumana(actividad.fecha, hoy)}
               componentes={actividad.componentes}
             />
           ) : (

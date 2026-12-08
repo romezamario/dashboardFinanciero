@@ -354,17 +354,30 @@ si cambias `incluir-viajes.sh`, `viajes-middleware.ts` o el binding `TRIPS`, rev
 
 **Qué muestra Salud** — lo que sube la laptop con `py colector\subir_oura.py` (repo `romezamario/oura`).
 Cada gráfica sin datos todavía dice qué le falta, no se oculta. La laptop lee el anillo cada hora
-(tarea programada de Windows, ver el README de `romezamario/oura`). Los indicadores están en pestañas:
-**Hoy** (recuperación, tarjetas del día y batería), **Noche** (calendario y la noche elegida), **Sueño**,
-**Corazón y estrés**, **Temperatura y respiración**, **Actividad**, **Semana**, **Relaciones** y
-**Viajes**; el selector 7/30/90 días aparece en las pestañas con tendencias.
+(tarea programada de Windows, ver el README de `romezamario/oura`). Las secciones son las mismas en el
+celular (barra de abajo) y en la computadora (fila de arriba): **Hoy** (Hoy y Semana), **Sueño** (Noche y
+Tendencias), **Corazón** (Corazón y estrés; Temperatura y respiración), **Actividad** y **Más** (una lista con
+Relaciones, Viajes, Colector y el tema claro/oscuro). El selector 7 d / 30 d / 90 d / 1 año / Todo aparece en
+las vistas con tendencias. Arriba siempre están la pila del anillo y "Actualizado hace…"; los dos abren el
+panel Colector.
 
+- **Hoy**: los tres anillos del día (sueño, recuperación, actividad), **"Para hoy"** (una frase de qué hacer:
+  día tranquilo si la HRV está bajo tu rango, la FC en reposo arriba o la temperatura +0.5 °C sobre tu base;
+  dormir temprano, con una hora sugerida, si 2 de las últimas 3 noches fueron de menos de 7 h; menciona el
+  estrés de ayer si pasó del 30%) y **"vs. tu normal"**: HRV, FC en reposo, temperatura, respiración, sueño y
+  pasos contra tu rango (promedio ± 1 desviación de los 30 días anteriores).
+- **Noche**: una tira de 7 noches (barra = horas, color = eficiencia), el resumen de la noche elegida (horas,
+  eficiencia, despertares, horario), sus fases, bloques y ritmo cardiaco; el calendario del mes está en "Ver
+  el mes completo". Si una noche no trae fases o ritmo cardiaco (las del historial de la app), lo dice en una
+  línea en vez de mostrar cajas vacías.
+- **Corazón, Temperatura y Actividad**: cada métrica es una tarjeta con el último valor, si está en tu rango y
+  una mini gráfica; al tocarla se abre la gráfica completa (en la computadora empiezan abiertas).
 - **Aviso del colector**: solo si la laptop sube con una versión del colector más vieja que la que
   necesita el dashboard, o si no pudo actualizarse sola desde el repo (el colector se actualiza solo
   en cada lectura horaria).
 - **Semana**: cada domingo se cierra la semana (lunes a domingo) y se compara contra la anterior:
   sueño, hora de dormir, HRV, FC en reposo, recuperación y estrés de día, con lo que mejoró y lo que
-  empeoró. Los domingos y lunes, "Hoy" tiene un botón "Ver resumen".
+  empeoró. Los domingos y lunes, "Hoy" tiene una píldora "Resumen semanal listo".
 - **Reporte semanal (en la pestaña Semana)**: además de sueño, recuperación y estrés, compara pasos y
   calorías activas por día y el ejercicio de la semana (sesiones y minutos contra los 150 de la OMS; las
   sesiones marcadas "no fue ejercicio" no cuentan). Se calcula al abrir la pestaña; no se envía por correo.
@@ -375,7 +388,7 @@ Cada gráfica sin datos todavía dice qué le falta, no se oculta. La laptop lee
   HRV, FC en reposo, recuperación y estrés de los 14 días antes, durante y los 3 días al regresar. Si
   la laptop estuvo en otra zona horaria, lo propone solo ("¿Fue un viaje?").
 
-- **Batería del anillo**: el último % con la hora de lectura ("hace 20 min") y si estaba cargando,
+- **Batería del anillo** (píldora arriba; la pila completa está en Colector): el último % con la hora de lectura ("hace 20 min") y si estaba cargando,
   aviso "Batería baja" (amarillo, < 25%) o "Batería crítica" (rojo, < 10%), dibujada como una pila
   que se vacía. Bajo 25% y bajo 10% la laptop además muestra una notificación de Windows.
 - **Tus puntuaciones de hoy** (pestaña Hoy): tres puntuaciones propias de 0 a 100 — **Sueño** (duración vs. 8 h,

@@ -18,7 +18,11 @@ describe("navegación móvil de Salud", () => {
   it("tocar otro grupo abre la última vista o la primera", () => {
     expect(pestanaAlTocarGrupo("sueno", "hoy", {})).toBe("sueno-noche");
     expect(pestanaAlTocarGrupo("mas", "hoy", { mas: "viajes" })).toBe("viajes");
-    expect(pestanaAlTocarGrupo("mas", "hoy", { mas: "hoy" })).toBe("relaciones");
+    expect(pestanaAlTocarGrupo("mas", "hoy", { mas: "hoy" })).toBe("mas");
+  });
+  it("tocar Más estando en una de sus vistas vuelve a la lista", () => {
+    expect(pestanaAlTocarGrupo("mas", "viajes", {})).toBe("mas");
+    expect(pestanaAlTocarGrupo("mas", "mas", {})).toBe("mas");
   });
   it("jalar con resistencia", () => {
     expect(desplazamientoJalar(-10)).toBe(0);

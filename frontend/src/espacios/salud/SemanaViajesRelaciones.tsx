@@ -224,15 +224,11 @@ function ListaCambios({ titulo, filas, vacio }: { titulo: string; filas: FilaRep
 export function AvisoResumenListo({ hoy, onVer }: { hoy: string; onVer: () => void }) {
   const dia = new Date(`${hoy}T00:00:00Z`).getUTCDay();
   if (dia !== 0 && dia !== 1) return null;
+  // Píldora chica (2026-12-08): antes era una tarjeta que empujaba los anillos hacia abajo.
   return (
-    <section className="tarjeta flex flex-wrap items-center justify-between gap-2 rounded-lg p-4">
-      <p className="text-sm" style={{ color: "var(--text-primary)" }}>
-        {dia === 0 ? "Hoy cierra la semana: ya puedes ver tu resumen semanal." : "Ya está el resumen de la semana pasada."}
-      </p>
-      <button onClick={onVer} className="rounded-full px-3 py-1 text-xs font-medium" style={{ border: "1px solid var(--border)", color: "var(--marca)" }}>
-        Ver resumen
-      </button>
-    </section>
+    <button onClick={onVer} className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium" style={{ border: "1px solid var(--border)", background: "var(--surface-1)", color: "var(--marca)" }}>
+      {dia === 0 ? "Resumen semanal listo" : "Resumen de la semana pasada"} <span aria-hidden="true">›</span>
+    </button>
   );
 }
 
