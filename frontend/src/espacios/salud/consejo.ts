@@ -8,18 +8,25 @@ import { minutosDormido, num, restarDias, tendencia, type DiaSalud } from "./sal
 
 export type EstadoNormal = "bajo" | "normal" | "alto";
 
+/** Qué tan lejos de tu rango (ronda 3, 2026-12-08, Mario: "Aplica todas"):
+ * "poco" = apenas fuera (gris, solo texto); "fuera" = ya vale la pena notarlo. */
+export type NivelNormal = "dentro" | "poco" | "fuera";
+
 export interface FilaNormal {
   clave: "hrv" | "rhr" | "temp" | "resp" | "sueno" | "pasos";
   nombre: string;
   /** Texto del valor ("41 ms", "+0.3 °C", "6 h 40 min"). */
   valor: string;
   estado: EstadoNormal | null;
-  /** Cómo leer el estado: "bueno" / "malo" / "neutro" (para el color). */
-  tono: "bueno" | "malo" | "neutro";
-  /** "bajo tu normal", "igual que siempre", "de 8,000"… */
+  nivel: NivelNormal | null;
+  /** Cómo leer el estado: "bueno" / "malo" / "neutro" / "leve" (para el color). */
+  tono: "bueno" | "malo" | "neutro" | "leve";
+  /** "bajo tu normal", "en tu rango", "de 8,000"… */
   detalle: string;
   /** Rango normal o meta, si hay ("44–58 ms"). */
   rango: string | null;
+  /** Para dibujar la barrita: el valor, tu rango y tu promedio (null sin rango). */
+  banda: { valor: number; bajo: number; alto: number; base: number } | null;
 }
 
 /** Dónde cae `v` contra la banda [bajo, alto]; null sin banda. */
@@ -32,8 +39,12 @@ interface DefFila {
   clave: FilaNormal["clave"];
   nombre: string;
   leer: (d: DiaSalud) => number | null;
-  /** true = más alto es mejor; false = más bajo es mejor; null = ni uno ni otro. */
-  mejorAlto: boolean | null;
+  /** Hacia dónde es mala noticia y hacia dónde buena (null = ni una ni otra:
+   * una temperatura o respiración BAJA no preocupa). */
+  malSi: "bajo" | "alto";
+  bienSi: "bajo" | "alto" | null;
+  /** Distancia mínima fuera de tu rango para marcarlo "fuera" (en la unidad de la métrica). */
+  minimo: number;
   formato: (v: number) => string;
   formatoRango: (a: number, b: number) => string;
 }
@@ -41,23 +52,40 @@ interface DefFila {
 const enHoras = (m: number) => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")} min`;
 
 const FILAS: readonly DefFila[] = [
-  { clave: "hrv", nombre: "HRV", leer: (d) => num(d.noche?.hrv_ms), mejorAlto: true, formato: (v) => `${Math.round(v)} ms`, formatoRango: (a, b) => `${Math.round(a)}–${Math.round(b)} ms` },
-  { clave: "rhr", nombre: "FC en reposo", leer: (d) => num(d.noche?.rhr), mejorAlto: false, formato: (v) => `${Math.round(v)} lpm`, formatoRango: (a, b) => `${Math.round(a)}–${Math.round(b)} lpm` },
-  { clave: "temp", nombre: "Temperatura", leer: (d) => num(d.noche?.skin_temp), mejorAlto: null, formato: (v) => `${v.toFixed(1)} °C`, formatoRango: (a, b) => `${a.toFixed(1)}–${b.toFixed(1)} °C` },
-  { clave: "resp", nombre: "Respiración", leer: (d) => num(d.noche?.breath_rate), mejorAlto: null, formato: (v) => `${v.toFixed(1)} resp/min`, formatoRango: (a, b) => `${a.toFixed(1)}–${b.toFixed(1)}` },
-  { clave: "sueno", nombre: "Sueño", leer: (d) => minutosDormido(d.noche), mejorAlto: true, formato: enHoras, formatoRango: (a, b) => `${(a / 60).toFixed(1)}–${(b / 60).toFixed(1)} h` },
+  { clave: "hrv", nombre: "HRV", leer: (d) => num(d.noche?.hrv_ms), malSi: "bajo", bienSi: "alto", minimo: 3, formato: (v) => `${Math.round(v)} ms`, formatoRango: (a, b) => `${Math.round(a)}–${Math.round(b)} ms` },
+  { clave: "rhr", nombre: "FC en reposo", leer: (d) => num(d.noche?.rhr), malSi: "alto", bienSi: "bajo", minimo: 2, formato: (v) => `${Math.round(v)} lpm`, formatoRango: (a, b) => `${Math.round(a)}–${Math.round(b)} lpm` },
+  { clave: "temp", nombre: "Temperatura", leer: (d) => num(d.noche?.skin_temp), malSi: "alto", bienSi: null, minimo: 0.3, formato: (v) => `${v.toFixed(1)} °C`, formatoRango: (a, b) => `${a.toFixed(1)}–${b.toFixed(1)} °C` },
+  { clave: "resp", nombre: "Respiración", leer: (d) => num(d.noche?.breath_rate), malSi: "alto", bienSi: null, minimo: 0.5, formato: (v) => `${v.toFixed(1)} resp/min`, formatoRango: (a, b) => `${a.toFixed(1)}–${b.toFixed(1)}` },
+  { clave: "sueno", nombre: "Sueño", leer: (d) => minutosDormido(d.noche), malSi: "bajo", bienSi: "alto", minimo: 30, formato: enHoras, formatoRango: (a, b) => `${(a / 60).toFixed(1)}–${(b / 60).toFixed(1)} h` },
 ];
 
-const DETALLE: Record<EstadoNormal, string> = { bajo: "bajo tu normal", normal: "en tu rango", alto: "arriba de tu normal" };
-
-function tonoDe(estado: EstadoNormal | null, mejorAlto: boolean | null): FilaNormal["tono"] {
-  if (estado === null || estado === "normal") return estado === "normal" ? "bueno" : "neutro";
-  if (mejorAlto === null) return "malo"; // temperatura/respiración fuera de rango: vale la pena notarlo
-  return (estado === "alto") === mejorAlto ? "bueno" : "malo";
+/** Fuera de tu rango, ¿apenas o de verdad? "fuera" = pasa el borde por al menos
+ * media desviación y por el mínimo de la métrica (con rangos muy angostos,
+ * 14.0–14.4 resp/min, 14.0 no es noticia). */
+export function nivelContraBanda(v: number, bajo: number, alto: number, base: number, minimo: number): NivelNormal {
+  if (v >= bajo && v <= alto) return "dentro";
+  const pasa = v < bajo ? bajo - v : v - alto;
+  const sd = alto - base;
+  return pasa >= Math.max(sd / 2, minimo) ? "fuera" : "poco";
 }
 
+function detalleDe(estado: EstadoNormal, nivel: NivelNormal): string {
+  if (estado === "normal") return "en tu rango";
+  const lado = estado === "bajo" ? "bajo" : "arriba de";
+  return nivel === "poco" ? `apenas ${lado} tu rango` : `${lado} tu normal`;
+}
+
+function tonoDe(estado: EstadoNormal | null, nivel: NivelNormal | null, def: DefFila): FilaNormal["tono"] {
+  if (estado === null || nivel === null) return "neutro";
+  if (nivel === "dentro") return "bueno";
+  if (nivel === "poco") return "leve";
+  return estado === def.malSi ? "malo" : estado === def.bienSi ? "bueno" : "neutro";
+}
+
+const ORDEN_TONO: Record<string, number> = { "fuera-malo": 0, "fuera-bueno": 1, "fuera-neutro": 1, poco: 2, dentro: 3 };
+
 /** Las métricas del día `fecha` (o el último) contra tu rango normal. Solo
- * filas con valor ese día. */
+ * filas con valor ese día; lo que está fuera de tu rango va primero. */
 export function vsNormal(dias: readonly DiaSalud[], fecha?: string): FilaNormal[] {
   const hasta = fecha ? dias.filter((d) => d.fecha <= fecha) : dias;
   const dia = hasta.at(-1);
@@ -68,16 +96,22 @@ export function vsNormal(dias: readonly DiaSalud[], fecha?: string): FilaNormal[
     if (v === null) continue;
     const p = tendencia(hasta, def.leer).at(-1)!;
     const estado = estadoContraBanda(v, p.bajo, p.alto);
+    const conBanda = p.bajo !== null && p.alto !== null && p.base !== null;
+    const nivel = conBanda ? nivelContraBanda(v, p.bajo!, p.alto!, p.base!, def.minimo) : null;
     filas.push({
       clave: def.clave,
       nombre: def.nombre,
       valor: def.formato(v),
       estado,
-      tono: tonoDe(estado, def.mejorAlto),
-      detalle: estado ? DETALLE[estado] : "aún sin rango (faltan noches)",
-      rango: p.bajo !== null && p.alto !== null ? def.formatoRango(p.bajo, p.alto) : null,
+      nivel,
+      tono: tonoDe(estado, nivel, def),
+      detalle: estado && nivel ? detalleDe(estado, nivel) : "aún sin rango (faltan noches)",
+      rango: conBanda ? def.formatoRango(p.bajo!, p.alto!) : null,
+      banda: conBanda ? { valor: v, bajo: p.bajo!, alto: p.alto!, base: p.base! } : null,
     });
   }
+  const rango = (f: FilaNormal) => (f.nivel === null ? 4 : f.nivel === "fuera" ? ORDEN_TONO[`fuera-${f.tono}`] : ORDEN_TONO[f.nivel]);
+  filas.sort((a, b) => rango(a) - rango(b));
   const pasos = num(dia.actividad?.steps);
   if (pasos !== null) {
     const llego = pasos >= META_PASOS;
@@ -86,9 +120,11 @@ export function vsNormal(dias: readonly DiaSalud[], fecha?: string): FilaNormal[
       nombre: "Pasos",
       valor: Math.round(pasos).toLocaleString("es-MX"),
       estado: llego ? "normal" : "bajo",
+      nivel: null,
       tono: llego ? "bueno" : "neutro",
       detalle: `de ${META_PASOS.toLocaleString("es-MX")}`,
       rango: null,
+      banda: null,
     });
   }
   return filas;

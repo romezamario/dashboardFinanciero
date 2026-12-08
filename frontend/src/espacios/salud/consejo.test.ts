@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoContraBanda, horaSugeridaDormir, paraHoy, unirMotivos, vsNormal } from "./consejo";
+import { estadoContraBanda, horaSugeridaDormir, nivelContraBanda, paraHoy, unirMotivos, vsNormal } from "./consejo";
 import { fechaHumana, posicionHora18, ventanaNoches } from "./experiencia";
 import type { DiaEstres } from "./indicadores";
 import type { DiaSalud } from "./salud";
@@ -28,6 +28,16 @@ describe("estadoContraBanda", () => {
   });
 });
 
+describe("nivelContraBanda", () => {
+  it("dentro, apenas y fuera (media desviación o el mínimo, lo que sea mayor)", () => {
+    expect(nivelContraBanda(14.2, 14, 14.4, 14.2, 0.5)).toBe("dentro");
+    expect(nivelContraBanda(13.8, 14, 14.4, 14.2, 0.5)).toBe("poco");
+    expect(nivelContraBanda(13.4, 14, 14.4, 14.2, 0.5)).toBe("fuera");
+    expect(nivelContraBanda(44, 48, 52, 50, 0)).toBe("fuera");
+    expect(nivelContraBanda(47.5, 48, 52, 50, 0)).toBe("poco");
+  });
+});
+
 describe("vsNormal", () => {
   it("HRV baja = malo, FC normal = bueno, pasos contra la meta", () => {
     const filas = vsNormal(historia({ hrv_ms: 40, rhr: 54, metrics: { asleep_min: 450 } }, { actividad: { steps: 5000 } }));
@@ -39,6 +49,24 @@ describe("vsNormal", () => {
     const pasos = filas.find((f) => f.clave === "pasos")!;
     expect(pasos.valor).toBe("5,000");
     expect(pasos.detalle).toBe("de 8,000");
+  });
+  it("lo que de verdad se salió va primero; apenas fuera es gris", () => {
+    // HRV 40 (rango 48–52) = fuera y malo; FC 55.2 (rango 53–55) = apenas arriba.
+    const filas = vsNormal(historia({ hrv_ms: 40, rhr: 55.2, metrics: { asleep_min: 450 } }));
+    expect(filas[0].clave).toBe("hrv");
+    expect(filas[0].nivel).toBe("fuera");
+    const rhr = filas.find((f) => f.clave === "rhr")!;
+    expect(rhr.nivel).toBe("poco");
+    expect(rhr.tono).toBe("leve");
+    expect(rhr.detalle).toBe("apenas arriba de tu rango");
+    expect(filas[0].banda).toMatchObject({ valor: 40, base: 50 });
+  });
+  it("temperatura baja no es mala noticia; alta sí", () => {
+    const baja = vsNormal(historia({ skin_temp: 34 })).find((f) => f.clave === "temp")!;
+    expect(baja.nivel).toBe("fuera");
+    expect(baja.tono).toBe("neutro");
+    const alta = vsNormal(historia({ skin_temp: 36 })).find((f) => f.clave === "temp")!;
+    expect(alta.tono).toBe("malo");
   });
   it("sin historial no inventa un rango", () => {
     const [f] = vsNormal([{ fecha: "2026-11-01", noche: { hrv_ms: 40 } }]);

@@ -16,6 +16,7 @@ insert into salud.oura_anillos (serial) values ('anillo-a');
 insert into salud.oura_sincronizaciones (serial, bateria_pct, resultado, mensaje) values ('anillo-a', 80, 'sin_anillo', 'No se encontró el anillo');
 insert into salud.viajes (lugar, desde) values ('Las Vegas', '2026-11-09');
 insert into salud.ejercicio_etiquetas (inicio, fin, fecha, tipo) values (1000, 2000, '2026-11-10', 'correr');
+insert into salud.sensaciones (fecha, sensacion) values ('2026-11-10', 'cansado');
 
 do $$
 begin
@@ -39,6 +40,7 @@ begin
   select (select count(*) from salud.resumen_diario) + (select count(*) from salud.resumen_ligero)
        + (select count(*) from salud.oura_anillos) + (select count(*) from salud.oura_sincronizaciones)
        + (select count(*) from salud.viajes) + (select count(*) from salud.ejercicio_etiquetas)
+       + (select count(*) from salud.sensaciones)
     into n;
   if n <> 0 then raise exception 'FALLO: B ve % filas de salud de A', n; end if;
   update salud.resumen_diario set datos = '{}';
@@ -50,6 +52,9 @@ begin
   update salud.ejercicio_etiquetas set tipo = 'nadar';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FALLO: B cambió la etiqueta de ejercicio de A'; end if;
+  update salud.sensaciones set sensacion = 'energia';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLO: B cambió cómo se sintió A'; end if;
 end $$;
 do $$
 begin

@@ -353,9 +353,9 @@ el KV `TRIPS`, secretos y el respaldo diario) está en `docs/integracion-dashboa
 si cambias `incluir-viajes.sh`, `viajes-middleware.ts` o el binding `TRIPS`, revísalo allí.
 
 **Qué muestra Salud** — lo que sube la laptop con `py colector\subir_oura.py` (repo `romezamario/oura`).
-Cada gráfica sin datos todavía dice qué le falta, no se oculta. La laptop lee el anillo cada hora
+Una gráfica sin datos se cambia por una línea que dice qué le falta. La laptop lee el anillo cada hora
 (tarea programada de Windows, ver el README de `romezamario/oura`). Las secciones son las mismas en el
-celular (barra de abajo) y en la computadora (fila de arriba): **Hoy** (Hoy y Semana), **Sueño** (Noche y
+celular (barra de abajo) y en la computadora (fila de arriba): **Hoy** (Hoy, Semana e Historial), **Sueño** (Noche y
 Tendencias), **Corazón** (Corazón y estrés; Temperatura y respiración), **Actividad** y **Más** (una lista con
 Relaciones, Viajes, Colector y el tema claro/oscuro). El selector 7 d / 30 d / 90 d / 1 año / Todo aparece en
 las vistas con tendencias. Arriba siempre están la pila del anillo y "Actualizado hace…"; los dos abren el
@@ -365,11 +365,20 @@ panel Colector.
   día tranquilo si la HRV está bajo tu rango, la FC en reposo arriba o la temperatura +0.5 °C sobre tu base;
   dormir temprano, con una hora sugerida, si 2 de las últimas 3 noches fueron de menos de 7 h; menciona el
   estrés de ayer si pasó del 30%) y **"vs. tu normal"**: HRV, FC en reposo, temperatura, respiración, sueño y
-  pasos contra tu rango (promedio ± 1 desviación de los 30 días anteriores).
+  pasos contra tu rango (promedio ± 1 desviación de los 30 días anteriores), con una barrita de tu rango y
+  dónde caes; lo que está fuera va primero, solo se pinta amarillo lo que de verdad se salió (una
+  temperatura o respiración baja no cuenta como mala) y lo que apenas se salió va en gris. Bajo los anillos,
+  **"¿Cómo te sientes?"** (con energía / normal / cansado y una nota opcional, uno por día).
+- **Historial**: tus tres puntuaciones de los últimos 30 días (tocar una la resalta) y los puntajes de la
+  app de Oura.
 - **Noche**: una tira de 7 noches (barra = horas, color = eficiencia), el resumen de la noche elegida (horas,
   eficiencia, despertares, horario), sus fases, bloques y ritmo cardiaco; el calendario del mes está en "Ver
   el mes completo". Si una noche no trae fases o ritmo cardiaco (las del historial de la app), lo dice en una
   línea en vez de mostrar cajas vacías.
+- **Actividad** abre con "Hoy": pasos contra 8,000, calorías activas, minutos de ejercicio y tu semana
+  contra los 150 min de la OMS.
+- **Colector**: arriba el estado y la pila; corridas por hora, fallas y huecos están en "Ver detalle"
+  (abierto solo si algo está mal).
 - **Corazón, Temperatura y Actividad**: cada métrica es una tarjeta con el último valor, si está en tu rango y
   una mini gráfica; al tocarla se abre la gráfica completa (en la computadora empiezan abiertas).
 - **Aviso del colector**: solo si la laptop sube con una versión del colector más vieja que la que
@@ -381,7 +390,8 @@ panel Colector.
 - **Reporte semanal (en la pestaña Semana)**: además de sueño, recuperación y estrés, compara pasos y
   calorías activas por día y el ejercicio de la semana (sesiones y minutos contra los 150 de la OMS; las
   sesiones marcadas "no fue ejercicio" no cuentan). Se calcula al abrir la pestaña; no se envía por correo.
-- **Relaciones**: cada punto es un día; estrés del día contra el sueño y la HRV de esa noche, hora de
+- **Relaciones**: primero "Cómo te sentiste vs. tus puntuaciones" (tu recuperación y sueño promedio según
+  lo que anotaste en Hoy, para saber si las fórmulas aciertan); luego cada punto es un día: estrés del día contra el sueño y la HRV de esa noche, hora de
   dormir contra HRV y sueño contra el estrés del día siguiente, con la tendencia y una frase (son
   asociaciones, no causas). Se pueden quitar los días de viaje.
 - **Viajes**: marca un viaje (lugar, salida, regreso, zona horaria) y compara sueño, hora de dormir,

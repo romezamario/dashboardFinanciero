@@ -48,10 +48,13 @@ export function MarcoSalud({
   onIrAInicio,
   subtitulo,
   derecha,
+  tituloCompacto = "Salud",
   children,
 }: {
   onIrAInicio: () => void;
   subtitulo?: ReactNode;
+  /** Lo que dice la barra fija al bajar (ronda 3: la vista y el día, "Noche · Anoche"). */
+  tituloCompacto?: string;
   /** Esquina derecha de la barra fija del celular (la pila del anillo). */
   derecha?: ReactNode;
   children: ReactNode;
@@ -88,11 +91,11 @@ export function MarcoSalud({
               Inicio
             </button>
             <span
-              className="text-base font-semibold transition-opacity duration-200"
+              className="max-w-[48vw] truncate text-base font-semibold transition-opacity duration-200"
               style={{ color: "var(--text-primary)", opacity: conSombra ? 1 : 0 }}
               aria-hidden={!conSombra}
             >
-              Salud
+              {tituloCompacto}
             </span>
             {/* El tema pasó a la lista "Más" (2026-12-08); aquí queda la pila. */}
             <div className="justify-self-end pr-2">{derecha}</div>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../lib/supabase", () => ({ supabase: {} }));
 
 import { recuperacion } from "./indicadores";
-import { historialPuntuaciones, minutosDesde18, nivelDe, puntuacionActividad, puntuacionSueno } from "./puntuaciones";
+import { ejeHistorial, historialPuntuaciones, minutosDesde18, nivelDe, puntuacionActividad, puntuacionSueno } from "./puntuaciones";
 import type { DiaSalud, Noche, SesionEjercicio } from "./salud";
 
 const noche = (cambios: Partial<Noche> = {}): Noche => ({
@@ -108,5 +108,13 @@ describe("recuperación con sueño, balance y actividad de ayer", () => {
     expect(h[1].sueno).toBe(100);
     expect(h[1].recuperacion).not.toBeNull();
     expect(h[1].actividad).not.toBeNull();
+  });
+});
+
+describe("ejeHistorial", () => {
+  it("empieza en 40 si todo está arriba; más abajo si algún día bajó", () => {
+    expect(ejeHistorial([80, 72, null, 95])).toEqual({ min: 40, ticks: [40, 50, 70, 100] });
+    expect(ejeHistorial([80, 31])).toEqual({ min: 20, ticks: [20, 50, 70, 100] });
+    expect(ejeHistorial([null])).toEqual({ min: 40, ticks: [40, 50, 70, 100] });
   });
 });

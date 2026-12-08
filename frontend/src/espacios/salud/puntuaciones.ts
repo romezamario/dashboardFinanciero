@@ -244,3 +244,11 @@ export function historialPuntuaciones(
     actividad: puntuacionActividad(dias, fecha)?.puntaje ?? null,
   }));
 }
+
+/** Eje Y de la gráfica de 30 días: desde 40 (o más abajo si algún día bajó
+ * de ahí) hasta 100, para que las líneas no se amontonen arriba (ronda 3). */
+export function ejeHistorial(valores: readonly (number | null)[]): { min: number; ticks: number[] } {
+  const v = valores.filter((x): x is number => x !== null);
+  const min = Math.max(0, Math.min(40, Math.floor((Math.min(...v, 100) - 5) / 10) * 10));
+  return { min, ticks: [min, ...[50, 70, 100].filter((t) => t > min)] };
+}

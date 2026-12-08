@@ -2,12 +2,15 @@
 // "Aplica todas las mejoras"): "Para hoy", "vs. tu normal", la tira de la
 // semana, el resumen de la noche y las tarjetas de tendencia que se abren.
 import { useMemo, useState, type ReactNode } from "react";
-import { paraHoy, unirMotivos, vsNormal, type FilaNormal, type TonoConsejo } from "./consejo";
+import { nivelContraBanda, paraHoy, unirMotivos, vsNormal, type FilaNormal, type TonoConsejo } from "./consejo";
+import { decimalFijo1, decimalFijo2, entero } from "../../lib/formato";
 import type { DiaEstres } from "./indicadores";
 import { minutosDormido, tendencia, type DiaSalud } from "./salud";
 import { EFICIENCIA_BUENA, EFICIENCIA_REGULAR, esTelefono, fechaHumana, nivelEficiencia, ventanaNoches, type NivelEficiencia } from "./experiencia";
 import { AMARILLO_AVISO, horasMin } from "./formatoSalud";
 import { hoyIso } from "../../lib/fechas";
+import { actividadDelDia, META_SEMANAL_MIN } from "./ejercicio";
+import { META_PASOS } from "./puntuaciones";
 
 // ------------------------------------------------------------- para hoy
 
@@ -43,35 +46,60 @@ const COLOR_TONO: Record<FilaNormal["tono"], string> = {
   bueno: "var(--status-good)",
   malo: AMARILLO_AVISO,
   neutro: "var(--text-muted)",
+  leve: "var(--text-muted)",
 };
 const FLECHA = { bajo: "▼", normal: "●", alto: "▲" } as const;
 
-/** Lista corta: cada métrica del día con su flecha contra tu rango normal. */
+/** Barrita: tu rango sombreado, tu promedio como raya y un punto donde caes hoy. */
+function BarraRango({ banda, color }: { banda: NonNullable<FilaNormal["banda"]>; color: string }) {
+  const sd = Math.max(banda.alto - banda.base, 1e-6);
+  const min = Math.min(banda.base - 3 * sd, banda.valor);
+  const max = Math.max(banda.base + 3 * sd, banda.valor);
+  const pos = (v: number) => `${((v - min) / (max - min || 1)) * 100}%`;
+  return (
+    <span className="relative mt-1 block h-2 w-28 rounded-full sm:w-36" style={{ background: "var(--gridline)" }} aria-hidden="true">
+      <span className="absolute inset-y-0 rounded-full" style={{ left: pos(banda.bajo), width: `calc(${pos(banda.alto)} - ${pos(banda.bajo)})`, background: "color-mix(in srgb, var(--status-good) 35%, transparent)" }} />
+      <span className="absolute -top-0.5 block h-3 w-3 -translate-x-1/2 rounded-full" style={{ left: pos(banda.valor), background: color, boxShadow: "0 0 0 2px var(--surface-1)" }} />
+    </span>
+  );
+}
+
+/** Lista corta: cada métrica del día contra tu rango normal; lo que está fuera,
+ * primero. Solo se pinta amarillo lo que de verdad se salió (ronda 3). */
 export function VsNormal({ dias, fecha }: { dias: readonly DiaSalud[]; fecha: string }) {
   const filas = useMemo(() => vsNormal(dias, fecha), [dias, fecha]);
   if (!filas.length) return <p className="text-sm" style={{ color: "var(--text-muted)" }}>Ese día no trae signos de la noche ni pasos.</p>;
+  const fuera = filas.filter((f) => f.nivel === "fuera" && f.tono === "malo").length;
   return (
-    <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
-      {filas.map((f) => (
-        <li key={f.clave} className="flex items-baseline justify-between gap-3 py-2 text-sm" style={{ borderColor: "var(--border)" }}>
-          <span style={{ color: "var(--text-secondary)" }}>{f.nombre}</span>
-          <span className="text-right tabular-nums" title={f.rango ? `Tu rango normal: ${f.rango}` : undefined}>
-            <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
-              {f.valor}
-            </span>{" "}
-            <span className="text-xs" style={{ color: COLOR_TONO[f.tono] }}>
-              {f.estado && f.clave !== "pasos" ? `${FLECHA[f.estado]} ` : ""}
-              {f.detalle}
-            </span>
-            {f.rango && (
-              <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                rango {f.rango}
+    <>
+      <p className="mb-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+        {fuera === 0 ? "Nada preocupante: todo en tu rango o casi." : fuera === 1 ? "1 valor fuera de tu normal." : `${fuera} valores fuera de tu normal.`}
+      </p>
+      <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
+        {filas.map((f) => (
+          <li key={f.clave} className="flex items-center justify-between gap-3 py-2 text-sm" style={{ borderColor: "var(--border)" }}>
+            <span style={{ color: "var(--text-secondary)" }}>{f.nombre}</span>
+            <span className="flex flex-col items-end text-right tabular-nums" title={f.rango ? `Tu rango normal: ${f.rango}` : undefined}>
+              <span>
+                <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {f.valor}
+                </span>{" "}
+                <span className="text-xs" style={{ color: COLOR_TONO[f.tono] }}>
+                  {f.estado && f.clave !== "pasos" && f.tono !== "leve" ? `${FLECHA[f.estado]} ` : ""}
+                  {f.detalle}
+                </span>
               </span>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
+              {f.banda && <BarraRango banda={f.banda} color={f.tono === "leve" || f.tono === "neutro" ? "var(--text-secondary)" : COLOR_TONO[f.tono]} />}
+              {f.rango && (
+                <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  rango {f.rango}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -219,16 +247,26 @@ export function TarjetaTendencia({
   const [abierta, setAbierta] = useState(() => !esTelefono());
   const puntos = useMemo(() => tendencia(dias, leer), [dias, leer]);
   const ultimo = [...puntos].reverse().find((p) => p.valor !== null);
-  const f = (v: number) => v.toFixed(decimales);
+  // Con separador de miles y decimales fijos (ronda 3: los pasos salían "5000").
+  const f = (v: number) => (decimales >= 2 ? decimalFijo2 : decimales === 1 ? decimalFijo1 : entero).format(v);
   let estado: { texto: string; color: string } | null = null;
-  if (ultimo && ultimo.valor !== null && ultimo.bajo !== null && ultimo.alto !== null) {
+  if (ultimo && ultimo.valor !== null && ultimo.bajo !== null && ultimo.alto !== null && ultimo.base !== null) {
     const v = ultimo.valor;
-    const fuera = v < ultimo.bajo ? "bajo" : v > ultimo.alto ? "alto" : null;
-    const malo = fuera !== null && (mejorAlto === null || (fuera === "alto") !== mejorAlto);
-    estado = {
-      texto: fuera ? `${fuera === "bajo" ? "▼ bajo" : "▲ arriba de"} tu rango (${f(ultimo.bajo)}–${f(ultimo.alto)})` : `● en tu rango (${f(ultimo.bajo)}–${f(ultimo.alto)})`,
-      color: fuera ? (malo ? AMARILLO_AVISO : "var(--status-good)") : "var(--status-good)",
-    };
+    const lado = v < ultimo.bajo ? "bajo" : v > ultimo.alto ? "alto" : null;
+    const nivel = nivelContraBanda(v, ultimo.bajo, ultimo.alto, ultimo.base, 0);
+    // mejorAlto null (temperatura, respiración): solo preocupa si sube.
+    const malo = lado !== null && (mejorAlto === null ? lado === "alto" : (lado === "alto") !== mejorAlto);
+    const bueno = lado !== null && mejorAlto !== null && !malo;
+    const rango = `(${f(ultimo.bajo)}–${f(ultimo.alto)})`;
+    estado =
+      lado === null
+        ? { texto: `● en tu rango ${rango}`, color: "var(--status-good)" }
+        : nivel === "poco"
+          ? { texto: `apenas ${lado === "bajo" ? "bajo" : "arriba de"} tu rango ${rango}`, color: "var(--text-muted)" }
+          : {
+              texto: `${lado === "bajo" ? "▼ bajo" : "▲ arriba de"} tu rango ${rango}`,
+              color: malo ? AMARILLO_AVISO : bueno ? "var(--status-good)" : "var(--text-secondary)",
+            };
   }
   return (
     <section className="tarjeta rounded-2xl sm:rounded-lg">
@@ -238,7 +276,7 @@ export function TarjetaTendencia({
             {titulo}
           </p>
           <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
-            {ultimo?.valor != null ? `${f(ultimo.valor)} ${unidad}` : "—"}
+            {ultimo?.valor != null ? `${f(ultimo.valor)}${unidad ? ` ${unidad}` : ""}` : "—"}
           </p>
           <p className="text-xs" style={{ color: estado?.color ?? "var(--text-muted)" }}>
             {ultimo ? (estado?.texto ?? "Tu rango aparece con 3 noches o más") : "Sin datos en este periodo"}
@@ -262,6 +300,61 @@ export function TarjetaTendencia({
           {children}
         </div>
       )}
+    </section>
+  );
+}
+
+// ------------------------------------------------ actividad de hoy
+
+function Barra({ valor, meta, color }: { valor: number; meta: number; color: string }) {
+  return (
+    <span className="mt-1 block h-2 rounded-full" style={{ background: "var(--gridline)" }} aria-hidden="true">
+      <span className="block h-2 rounded-full" style={{ width: `${Math.min(100, (valor / meta) * 100)}%`, background: color }} />
+    </span>
+  );
+}
+
+/** Arriba de Actividad (ronda 3): cómo vas hoy y tu semana contra la OMS. */
+export function ActividadHoy({ dias, hoy }: { dias: readonly DiaSalud[]; hoy: string }) {
+  const a = useMemo(() => actividadDelDia(dias), [dias]);
+  if (!a) return null;
+  return (
+    <section className="tarjeta rounded-2xl p-4 sm:rounded-lg" aria-label="Actividad de hoy">
+      <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+        {fechaHumana(a.fecha, hoy)}
+      </h3>
+      <div className="mt-2 grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            Pasos
+          </p>
+          <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
+            {a.pasos !== null ? entero.format(a.pasos) : "—"}{" "}
+            <span className="text-xs font-normal" style={{ color: "var(--text-muted)" }}>
+              de {entero.format(META_PASOS)}
+            </span>
+          </p>
+          {a.pasos !== null && <Barra valor={a.pasos} meta={META_PASOS} color={a.pasos >= META_PASOS ? "var(--status-good)" : "var(--series-1)"} />}
+          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            {[a.kcal !== null ? `${entero.format(a.kcal)} kcal activas` : null, a.minutosEjercicio ? `${a.minutosEjercicio} min de ejercicio` : "sin ejercicio detectado"].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            Esta semana (desde el lunes)
+          </p>
+          <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
+            {a.semana.minutos}{" "}
+            <span className="text-xs font-normal" style={{ color: "var(--text-muted)" }}>
+              de {META_SEMANAL_MIN} min (OMS)
+            </span>
+          </p>
+          <Barra valor={a.semana.minutos} meta={META_SEMANAL_MIN} color={a.semana.falta ? "var(--series-1)" : "var(--status-good)"} />
+          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            {a.semana.falta ? `Te faltan ${a.semana.falta} min (un minuto vigoroso cuenta doble).` : "¡Meta de la semana cumplida!"}
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

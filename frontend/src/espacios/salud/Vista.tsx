@@ -13,8 +13,12 @@ import {
   type LecturaBateria,
 } from "./salud";
 import { BarraInferior, EstadoSubida, GruposEscritorio, JalarParaActualizar, MarcoSalud, MenuMas, PildoraBateria, SelectorDia, Siluetas, SubPestanas } from "./AppMovil";
-import { ParaHoy, ResumenNoche, SemanaNoches, TarjetaTendencia, VsNormal } from "./HoySalud";
-import { esTelefono, periodoInicial } from "./experiencia";
+import { ActividadHoy, ParaHoy, ResumenNoche, SemanaNoches, TarjetaTendencia, VsNormal } from "./HoySalud";
+import { ComoTeSientes, ComparativaSensaciones } from "./SensacionesSalud";
+import { borrarSensacion, guardarSensacion, obtenerSensaciones, type RegistroSensacion } from "./sensaciones";
+import { celdasHR } from "./salud";
+import { diasConTemperatura } from "./indicadores";
+import { esTelefono, fechaHumana, periodoInicial } from "./experiencia";
 import { PESTANAS, pestanaAlTocarGrupo, grupoDe, type Grupo, type Pestana } from "./navegacion";
 import { Segmentado } from "../../components/Segmentado";
 import type { PropsEspacio } from "../../lib/espacios";
@@ -70,6 +74,19 @@ const leerSpO2 = (d: DiaSalud) => d.noche?.spo2_mean ?? null;
 const leerRespiracion = (d: DiaSalud) => d.noche?.breath_rate ?? null;
 const leerTemp = (d: DiaSalud) => d.noche?.skin_temp ?? null;
 const leerPasos = (d: DiaSalud) => d.actividad?.steps ?? null;
+const enPeriodoDe = (dias: DiaSalud[] | null, periodo: number) => (dias ? ultimosDias(dias, periodo) : []);
+
+/** Una línea gris en lugar de un panel vacío (ronda 3: como en Noche). */
+function SinDatos({ titulo, children }: { titulo: string; children: string }) {
+  return (
+    <p className="px-1 text-xs" style={{ color: "var(--text-muted)" }}>
+      <span className="font-medium" style={{ color: "var(--text-secondary)" }}>
+        {titulo}:
+      </span>{" "}
+      {children}
+    </p>
+  );
+}
 
 /** Espacio Salud del dashboard personal: datos del anillo Oura que sube el
  * colector de la laptop (esquema `salud` de Supabase). */
@@ -92,6 +109,9 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
   const [errorViajes, setErrorViajes] = useState<string | null>(null);
   const [zonas, setZonas] = useState<LecturaZona[]>([]);
   const [intentoViajes, setIntentoViajes] = useState(0);
+  // "¿Cómo te sientes?" (ronda 3). Sin la migración aún aplicada, queda vacío.
+  const [sensaciones, setSensaciones] = useState<RegistroSensacion[]>([]);
+  const [verHistorial, setVerHistorial] = useState(false);
   const hoy = hoyIso();
   const [actualizando, setActualizando] = useState(false);
   // Última vista abierta de cada grupo de la barra inferior (celular).
@@ -151,7 +171,27 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
     };
   }, [intentoViajes]);
 
+  useEffect(() => {
+    let vigente = true;
+    obtenerSensaciones()
+      .then((r) => vigente && setSensaciones(r))
+      .catch(() => vigente && setSensaciones([]));
+    return () => {
+      vigente = false;
+    };
+  }, [intento]);
+  const guardarSentir = async (r: RegistroSensacion) => {
+    await guardarSensacion(r);
+    setSensaciones((v) => [...v.filter((x) => x.fecha !== r.fecha), r].sort((a, b) => a.fecha.localeCompare(b.fecha)));
+  };
+  const borrarSentir = async (fecha: string) => {
+    await borrarSensacion(fecha);
+    setSensaciones((v) => v.filter((x) => x.fecha !== fecha));
+  };
+
   const estres = useMemo(() => (dias ? estresDiurno(dias) : []), [dias]);
+  const conHrPorHora = useMemo(() => celdasHR(enPeriodoDe(dias, periodo)).length > 0, [dias, periodo]);
+  const conTempPorHora = useMemo(() => diasConTemperatura(dias ?? []).length > 0, [dias]);
   const zonasDia = useMemo(() => conZonasDeLaApp(zonaPorDia(zonas), dias ?? []), [zonas, dias]);
   const diasViaje = useMemo(() => fechasDeViaje(viajes ?? [], hoy), [viajes, hoy]);
 
@@ -192,9 +232,22 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
           ? "Esta noche no trae fases de sueño."
           : "Esta noche no trae ritmo cardiaco ni HRV.";
 
+  // Barra fija al bajar (ronda 3): la vista y, si aplica, el día o el periodo.
+  const nombreVista = grupoDe(pestana).pestanas.find((p) => p.id === pestana)?.etiqueta ?? "Salud";
+  const etiquetaPeriodo = OPCIONES_PERIODO.find((o) => o.id === String(periodo))?.etiqueta;
+  const tituloCompacto =
+    pestana === "hoy"
+      ? diaHoyElegido === hoy ? "Hoy" : `Hoy · ${fechaHumana(diaHoyElegido, hoy)}`
+      : pestana === "sueno-noche" && nocheElegida
+        ? `Noche · ${fechaHumana(nocheElegida.fecha, hoy, true)}`
+        : tendencias && etiquetaPeriodo
+          ? `${nombreVista} · ${etiquetaPeriodo}`
+          : nombreVista;
+
   return (
     <MarcoSalud
       onIrAInicio={onIrAInicio}
+      tituloCompacto={tituloCompacto}
       derecha={<PildoraBateria ultima={bateria} onTocar={irAColector} />}
       subtitulo={
         // También en teléfonos (auditoría A4): es la única pista de que la
@@ -233,14 +286,25 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             <SubPestanas pestana={pestana} onCambiar={cambiarPestana} />
 
             {tendencias && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <div className="w-full sm:w-auto [&>div]:flex [&>div]:w-full [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none" role="group" aria-label="Periodo de las tendencias">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
+                <div className="min-w-0 flex-1 sm:w-auto sm:flex-none [&>div]:flex [&>div]:w-full [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none" role="group" aria-label="Periodo de las tendencias">
                   <Segmentado opciones={OPCIONES_PERIODO} valor={String(periodo)} onCambiar={(v) => setPeriodo(Number(v))} />
                 </div>
                 {historial && (
-                  <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                    {historial}
-                  </span>
+                  <>
+                    <button
+                      onClick={() => setVerHistorial((v) => !v)}
+                      aria-expanded={verHistorial}
+                      aria-label={verHistorial ? "Ocultar desde cuándo hay datos" : "Ver desde cuándo hay datos"}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold sm:hidden"
+                      style={{ border: "1px solid var(--border)", color: verHistorial ? "var(--marca)" : "var(--text-muted)" }}
+                    >
+                      i
+                    </button>
+                    <span className={`w-full text-xs sm:inline sm:w-auto ${verHistorial ? "block" : "hidden"}`} style={{ color: "var(--text-muted)" }}>
+                      {historial}
+                    </span>
+                  </>
                 )}
               </div>
             )}
@@ -254,6 +318,14 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                       <SelectorDia fechas={fechasDias} valor={diaHoyElegido} onCambiar={setDiaHoy} hoy={hoy}>
                         <div className="mt-2">
                           <PuntuacionesHoy dias={dias} hoy={hoy} fecha={diaHoyElegido} />
+                          <ComoTeSientes
+                            key={diaHoyElegido}
+                            fecha={diaHoyElegido}
+                            hoy={hoy}
+                            registro={sensaciones.find((r) => r.fecha === diaHoyElegido)}
+                            onGuardar={guardarSentir}
+                            onBorrar={borrarSentir}
+                          />
                         </div>
                       </SelectorDia>
                     </Panel>
@@ -263,6 +335,11 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                     <VsNormal dias={dias} fecha={diaHoyElegido} />
                   </Panel>
                 </div>
+              </>
+            )}
+
+            {pestana === "historial" && (
+              <>
                 <Panel titulo="Tus puntuaciones de los últimos 30 días">
                   <HistorialPuntuaciones dias={dias} />
                 </Panel>
@@ -285,7 +362,14 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
 
             {pestana === "mas" && <MenuMas onCambiar={cambiarPestana} />}
 
-            {pestana === "relaciones" && <RelacionesSalud dias={dias} estres={estres} diasViaje={diasViaje} />}
+            {pestana === "relaciones" && (
+              <>
+                <Panel titulo="Cómo te sentiste vs. tus puntuaciones" nota="Lo que anotas en Hoy (con energía, normal o cansado) contra tus puntuaciones de ese día. Sirve para saber si las fórmulas aciertan y afinarlas.">
+                  <ComparativaSensaciones dias={dias} registros={sensaciones} />
+                </Panel>
+                <RelacionesSalud dias={dias} estres={estres} diasViaje={diasViaje} />
+              </>
+            )}
 
             {pestana === "colector" && <PanelColector dias={dias} bateria={bateria} hoy={hoy} />}
 
@@ -362,12 +446,20 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                     <Tendencia dias={enPeriodo} leer={leerRHR} color="var(--series-2)" unidad="lpm" vacio="Aún no hay HR en reposo." />
                   </TarjetaTendencia>
                 </div>
-                <Panel titulo="Estrés durante el día">
-                  <EstresDelDia dias={dias} estres={estres} />
-                </Panel>
-                <Panel titulo="Ritmo cardiaco a lo largo del día" nota="Incluye las lecturas de día (HR diurno) y de noche.">
-                  <HRDelDia dias={enPeriodo} />
-                </Panel>
+                {estres.length ? (
+                  <Panel titulo="Estrés durante el día">
+                    <EstresDelDia dias={dias} estres={estres} />
+                  </Panel>
+                ) : (
+                  <SinDatos titulo="Estrés durante el día">aún no hay: hace falta juntar tu normal de día (ratos de 15 min en reposo con el anillo puesto).</SinDatos>
+                )}
+                {conHrPorHora ? (
+                  <Panel titulo="Ritmo cardiaco a lo largo del día" nota="Incluye las lecturas de día (HR diurno) y de noche.">
+                    <HRDelDia dias={enPeriodo} />
+                  </Panel>
+                ) : (
+                  <SinDatos titulo="Ritmo cardiaco por hora">sin lecturas en este periodo; prueba un periodo más largo.</SinDatos>
+                )}
               </>
             )}
 
@@ -384,15 +476,20 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                     <Tendencia dias={enPeriodo} leer={leerRespiracion} color="var(--series-2)" unidad="resp/min" vacio="Aún no hay frecuencia respiratoria." decimales={1} />
                   </TarjetaTendencia>
                 </div>
-                <Panel titulo="Temperatura de la piel a lo largo del día">
-                  <TemperaturaDelDia dias={dias} />
-                </Panel>
+                {conTempPorHora ? (
+                  <Panel titulo="Temperatura de la piel a lo largo del día">
+                    <TemperaturaDelDia dias={dias} />
+                  </Panel>
+                ) : (
+                  <SinDatos titulo="Temperatura a lo largo del día">aún no hay lecturas por hora; aparecerán con la próxima lectura de la laptop.</SinDatos>
+                )}
               </>
             )}
 
             {pestana === "actividad" && (
               <>
-                <TarjetaTendencia titulo="Pasos" dias={enPeriodo} leer={leerPasos} unidad="" color="var(--series-1)" mejorAlto nota="Pasos y calorías los calcula open_health con el movimiento del anillo.">
+                <ActividadHoy dias={dias} hoy={hoy} />
+                <TarjetaTendencia titulo="Pasos" dias={enPeriodo} leer={leerPasos} unidad="pasos" color="var(--series-1)" mejorAlto nota="Pasos y calorías los calcula open_health con el movimiento del anillo.">
                   <ActividadDiaria dias={enPeriodo} />
                 </TarjetaTendencia>
                 <Panel

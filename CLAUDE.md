@@ -317,6 +317,20 @@ opens the full chart; open by default on sm+). Period = `Segmentado` (7 d … To
 instead of the 10-tab row. "Más" is a list (`MenuMas`, new Pestana `"mas"`; its views show "‹ Más"; tapping Más inside one returns to the list);
 the theme button moved there on phones. All in `HoySalud.tsx`, `consejo.ts` (tested in `consejo.test.ts`), `AppMovil.tsx`. Checked in Playwright
 with mocked Supabase (iPhone 13 dark/light, 1280 light; no overflow, no console errors).
+**Salud UX/UI pass 3 (2026-12-08, Mario approved all 10 proposals: "Aplica todas")**: proposal doc https://claude.ai/artifact/X9WB9aTcygQjp2TDQTJubz.
+(1) `TarjetaTendencia` formats with `entero`/`decimalFijo1/2` (pasos printed "5000"). (2) `vsNormal` (consejo.ts) adds `nivel` dentro|poco|fuera
+(`nivelContraBanda`: "fuera" = past the band edge by ≥ max(½ sd, a per-metric minimum: HRV 3 ms, RHR 2 lpm, temp 0.3 °C, resp 0.5, sleep 30 min)),
+`malSi`/`bienSi` per metric (LOW temp/breathing = neutral), rows sorted out-of-range first, and `banda` for a range bar; "poco" is grey text.
+(3) "¿Cómo te sientes?" under the rings (`SensacionesSalud.tsx`, `sensaciones.ts`, tested): table `salud.sensaciones` (`20261208190000_sensaciones.sql`,
+PK (user_id, fecha), sensacion energia|normal|cansado, nota ≤ 280, RLS own rows, in `aislamiento_salud.sql`); tapping the chosen one again deletes it.
+Relaciones opens with `ComparativaSensaciones` (`compararSensaciones`: avg recovery/sleep per sensación, % of days whose recovery level matches,
+≥ `MINIMO_POR_SENSACION` = 3 days each before a sentence) — the data to tune the score weights with Mario. (4) New Pestana `historial` in group Hoy
+(Hoy · Semana · Historial) holds `HistorialPuntuaciones` + `PuntajesOuraApp`. (5) Corazón/Temperatura panels without data become one grey line
+(`SinDatos` in Vista). (6) Actividad opens with `ActividadHoy` (`actividadDelDia`, ejercicio.ts: steps vs 8,000, active kcal, exercise minutes, OMS
+minutes Monday→day; ignores `no_ejercicio` labels). (7) Colector: status + battery on top, the rest inside "Ver detalle" (`<details>`, open when
+something is wrong). (8) `MarcoSalud` `tituloCompacto`: the sticky bar says the view ("Noche · Anoche", "Corazón y estrés · 30 d"). (9) Period
+"Historial desde…" behind an "i" on phones. (10) 30-day chart: Y from 40 (`ejeHistorial`, puntuaciones.ts), legend chips with the last value that
+highlight a line. Checked in Playwright with mocked Supabase (iPhone 13 dark/light, 1280; no overflow, no console errors); RLS test run locally.
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
 like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the

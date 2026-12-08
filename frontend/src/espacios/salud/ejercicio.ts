@@ -4,7 +4,8 @@
 // (vigoroso). Aquí solo se resumen. Es una detección propia, no la de Oura:
 // no sabe qué deporte fue, y una caminata rápida de 10 min también cuenta.
 import { supabase } from "../../lib/supabase";
-import type { DiaSalud, SesionEjercicio } from "./salud";
+import { num, type DiaSalud, type SesionEjercicio } from "./salud";
+import { lunesDe } from "./semanal";
 
 /** OMS: 150 min/semana de actividad moderada (un minuto vigoroso vale por dos). */
 export const META_SEMANAL_MIN = 150;
@@ -339,4 +340,36 @@ export function aplicarGuardadas(
 ): EtiquetaEjercicio[] {
   const fuera = new Set<number>([...guardadas.map((g) => g.inicio), ...reemplazadas.flatMap((s) => (s.etiqueta ? [s.etiqueta.inicio] : []))]);
   return [...actuales.filter((e) => !fuera.has(e.inicio)), ...guardadas];
+}
+
+// --- "Hoy" de la pestaña Actividad (ronda 3 de UX/UI, 2026-12-08) -------------
+
+export interface ActividadDelDia {
+  fecha: string;
+  pasos: number | null;
+  kcal: number | null;
+  /** Minutos en sesiones de ejercicio detectadas ese día. */
+  minutosEjercicio: number;
+  /** Semana (lunes a `fecha`): minutos OMS = moderados + 2 × vigorosos. */
+  semana: { lunes: string; minutos: number; falta: number };
+}
+
+/** Cómo vas el día `fecha` (o el último con datos) y tu semana contra la OMS.
+ * Cuenta todas las sesiones (las marcadas "no es ejercicio" se descuentan en
+ * el panel de sesiones, que lee las etiquetas). */
+export function actividadDelDia(dias: readonly DiaSalud[], fecha?: string): ActividadDelDia | null {
+  const dia = fecha ? dias.find((d) => d.fecha === fecha) : dias.at(-1);
+  if (!dia) return null;
+  const lunes = lunesDe(dia.fecha);
+  const minutos = dias
+    .filter((d) => d.fecha >= lunes && d.fecha <= dia.fecha)
+    .flatMap((d) => d.ejercicio ?? [])
+    .reduce((t, s) => t + (s.min_moderados ?? 0) + 2 * (s.min_vigorosos ?? 0), 0);
+  return {
+    fecha: dia.fecha,
+    pasos: num(dia.actividad?.steps),
+    kcal: num(dia.actividad?.active_kcal),
+    minutosEjercicio: Math.round((dia.ejercicio ?? []).reduce((t, s) => t + (s.duracion_min ?? 0), 0)),
+    semana: { lunes, minutos: Math.round(minutos), falta: Math.max(0, META_SEMANAL_MIN - Math.round(minutos)) },
+  };
 }

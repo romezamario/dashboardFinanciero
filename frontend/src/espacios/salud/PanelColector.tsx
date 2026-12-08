@@ -191,6 +191,7 @@ export function PanelColector({ dias, bateria, hoy }: { dias: DiaSalud[]; bateri
   const c24 = resumen.ultimas24;
   const partes24 = (Object.keys(c24) as Resultado[]).filter((r) => c24[r] > 0).map((r) => `${c24[r]} ${CONTEO_24H[r]}`);
   const version = u?.version ?? null;
+  const algoMal = resumen.estado !== "bien" || partes24.length > 1 || u?.alDia === false || (version ?? 1) < VERSION_COLECTOR_ESPERADA;
 
   return (
     <>
@@ -206,7 +207,22 @@ export function PanelColector({ dias, bateria, hoy }: { dias: DiaSalud[]; bateri
             {resumen.motivo}
           </p>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <p className="mt-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+          Últimas 24 h: {partes24.length ? partes24.join(" · ") : "ninguna corrida"}.
+        </p>
+        <div className="mt-3">
+          <TarjetaBateria ultima={bateria} />
+        </div>
+      </Panel>
+
+      {/* Ronda 3 (2026-12-08): el resumen arriba; el detalle plegado, abierto
+          solo si algo está mal. */}
+      <details className="group space-y-4 sm:space-y-6" open={algoMal}>
+        <summary className="tarjeta cursor-pointer list-none rounded-2xl p-4 text-sm font-medium sm:rounded-lg" style={{ color: "var(--marca)" }}>
+          <span className="inline-block transition-transform group-open:rotate-90">›</span> Ver detalle: corridas por hora, fallas y huecos de datos
+        </summary>
+      <Panel titulo="Última corrida y versión">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Dato
             titulo="Última lectura buena"
             valor={resumen.ultimaOk ? haceCuanto(resumen.ultimaOk.en, ahora) : "Ninguna en estos días"}
@@ -236,14 +252,12 @@ export function PanelColector({ dias, bateria, hoy }: { dias: DiaSalud[]; bateri
             }
           />
         </div>
+        {(!resumen.conBitacora || lectura.sinBitacora) && (
         <p className="mt-3 text-xs" style={{ color: "var(--text-secondary)" }}>
-          Últimas 24 h: {partes24.length ? partes24.join(" · ") : "ninguna corrida"}.
           {!resumen.conBitacora && " Las corridas que fallan se verán aquí cuando la laptop tenga el colector v6 (se actualiza solo en la siguiente lectura)."}
           {lectura.sinBitacora && " Falta aplicar la migración de la bitácora en Supabase."}
         </p>
-        <div className="mt-3">
-          <TarjetaBateria ultima={bateria} />
-        </div>
+        )}
       </Panel>
 
       <Panel titulo={`Corridas por hora (${DIAS_CORRIDAS} días)`} nota="La laptop intenta leer el anillo cada hora. Hora de la laptop en ese momento.">
@@ -317,6 +331,7 @@ export function PanelColector({ dias, bateria, hoy }: { dias: DiaSalud[]; bateri
           </>
         )}
       </Panel>
+      </details>
     </>
   );
 }

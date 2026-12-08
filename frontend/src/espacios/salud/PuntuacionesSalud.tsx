@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DISPARO_TOOLTIP, fechaHumana, fechaLarga } from "./experiencia";
-import { Caja, Leyenda, Vacio } from "./GraficasSalud";
+import { Caja, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, EJE, fechaCorta } from "./formatoSalud";
 import { FORMULA_RECUPERACION, nocheSinSenales, recuperacion } from "./indicadores";
 import {
   FORMULA_ACTIVIDAD,
   FORMULA_SUENO,
+  ejeHistorial,
   historialPuntuaciones,
   nivelDe,
   puntuacionActividad,
@@ -243,8 +244,9 @@ const SERIES = [
   { clave: "actividad", texto: "Actividad", color: "var(--series-3)" },
 ] as const;
 
-/** Las tres puntuaciones de los últimos 30 días. */
+/** Las tres puntuaciones de los últimos 30 días. Tocar una serie la resalta. */
 export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
+  const [resaltada, setResaltada] = useState<(typeof SERIES)[number]["clave"] | null>(null);
   const datos = useMemo(() => {
     const ultimo = dias.at(-1)?.fecha;
     if (!ultimo) return [];
@@ -252,17 +254,45 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
     const fechas = dias.filter((d) => d.fecha >= desde).map((d) => d.fecha);
     return historialPuntuaciones(dias, fechas, (f) => recuperacion(dias, f)?.puntaje ?? null);
   }, [dias]);
+  const eje = useMemo(() => ejeHistorial(datos.flatMap((p) => [p.sueno, p.recuperacion, p.actividad])), [datos]);
   if (datos.filter((p) => p.sueno !== null || p.recuperacion !== null || p.actividad !== null).length < 2)
     return <Vacio>La tendencia aparece con 2 días o más con puntuación.</Vacio>;
+  const ultimoDe = (c: (typeof SERIES)[number]["clave"]) => [...datos].reverse().find((p) => p[c] !== null)?.[c] ?? null;
   return (
     <div>
-      <Leyenda items={SERIES.map((s) => ({ color: s.color, texto: s.texto }))} />
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Resaltar una puntuación">
+        {SERIES.map((s) => {
+          const activa = resaltada === s.clave;
+          const v = ultimoDe(s.clave);
+          return (
+            <button
+              key={s.clave}
+              aria-pressed={activa}
+              onClick={() => setResaltada((r) => (r === s.clave ? null : s.clave))}
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
+              style={{
+                border: `1px solid ${activa ? s.color : "var(--border)"}`,
+                color: "var(--text-secondary)",
+                opacity: resaltada && !activa ? 0.5 : 1,
+              }}
+            >
+              <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+              {s.texto}
+              {v !== null && (
+                <span className="font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>
+                  {v}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
       <div className="mt-2 h-52">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={datos} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
-            <YAxis domain={[0, 100]} ticks={[0, 50, 70, 100]} tick={EJE} axisLine={false} tickLine={false} />
+            <YAxis domain={[eje.min, 100]} ticks={eje.ticks} tick={EJE} axisLine={false} tickLine={false} allowDataOverflow />
             <ReferenceLine y={70} stroke="var(--text-muted)" strokeDasharray="3 3" />
             <Tooltip trigger={DISPARO_TOOLTIP}
               content={({ active, payload }) => {
@@ -285,8 +315,9 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
                 dataKey={s.clave}
                 name={s.texto}
                 stroke={s.color}
-                strokeWidth={2}
-                dot={{ r: 3, fill: s.color, stroke: "var(--surface-1)", strokeWidth: 2 }}
+                strokeWidth={resaltada === s.clave ? 3 : 2}
+                strokeOpacity={resaltada && resaltada !== s.clave ? 0.2 : 1}
+                dot={resaltada && resaltada !== s.clave ? false : { r: 3, fill: s.color, stroke: "var(--surface-1)", strokeWidth: 2 }}
                 connectNulls
                 isAnimationActive={false}
               />
@@ -295,7 +326,7 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
         </ResponsiveContainer>
       </div>
       <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-        Línea punteada: 70, desde donde una puntuación está «bien».
+        Línea punteada: 70, desde donde una puntuación está «bien». El número junto a cada nombre es su último valor; tócalo para resaltar esa línea.
       </p>
     </div>
   );

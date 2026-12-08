@@ -6,6 +6,7 @@
 export type Pestana =
   | "hoy"
   | "semana"
+  | "historial"
   | "sueno-noche"
   | "sueno"
   | "corazon"
@@ -19,6 +20,7 @@ export type Pestana =
 export const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: "hoy", etiqueta: "Hoy" },
   { id: "semana", etiqueta: "Semana" },
+  { id: "historial", etiqueta: "Historial" },
   { id: "sueno-noche", etiqueta: "Noche" },
   { id: "sueno", etiqueta: "Sueño" },
   { id: "corazon", etiqueta: "Corazón y estrés" },
@@ -40,6 +42,9 @@ export const GRUPOS: { id: Grupo; etiqueta: string; pestanas: { id: Pestana; eti
     pestanas: [
       { id: "hoy", etiqueta: "Hoy" },
       { id: "semana", etiqueta: "Semana" },
+      // Ronda 3 (2026-12-08): la gráfica de 30 días y los puntajes de la app de
+      // Oura salieron de Hoy para que Hoy sea solo lo del día.
+      { id: "historial", etiqueta: "Historial" },
     ],
   },
   {

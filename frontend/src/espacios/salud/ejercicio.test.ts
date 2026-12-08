@@ -194,3 +194,21 @@ describe("ejercicio del historial de la app de Oura", () => {
     expect(ejemplosConfirmados(historia, []).map((e) => e.tipo)).toEqual(["correr"]);
   });
 });
+
+describe("actividadDelDia", () => {
+  it("pasos y kcal del día, y minutos OMS de lunes a ese día", async () => {
+    const { actividadDelDia } = await import("./ejercicio");
+    const s = (mod: number, vig: number) => ({ inicio: 1, fin: 2, duracion_min: mod + vig, met_prom: 4, min_moderados: mod, min_vigorosos: vig, intensidad: "moderada" as const });
+    const dias = [
+      { fecha: "2026-12-06", ejercicio: [s(60, 0)] }, // domingo: semana anterior
+      { fecha: "2026-12-07", ejercicio: [s(20, 10)] }, // lunes
+      { fecha: "2026-12-08", actividad: { steps: 5234, active_kcal: 310 }, ejercicio: [s(30, 0)] },
+    ];
+    const a = actividadDelDia(dias)!;
+    expect(a.pasos).toBe(5234);
+    expect(a.kcal).toBe(310);
+    expect(a.minutosEjercicio).toBe(30);
+    expect(a.semana).toEqual({ lunes: "2026-12-07", minutos: 70, falta: 80 });
+    expect(actividadDelDia(dias, "2026-12-01")).toBeNull();
+  });
+});
