@@ -13,6 +13,7 @@
 export const REPO_AGENTE = "romezamario/trading-agent";
 export const RUTA_SALDO = "output/balance.json";
 export const RUTA_ALPACA = "output/alpaca.json";
+export const RUTA_COMPARACION = "output/comparacion.json";
 const SEGUNDOS_EN_CACHE = 300;
 
 export interface PuntoSaldo {
@@ -96,6 +97,33 @@ export interface CuentaAlpaca {
   historial?: { date: string; equity: number }[];
 }
 
+/** Formato de output/comparacion.json (agent/comparar.py del agente): Alpaca contra la simulación,
+ * las dos en dólares desde el primer día de Alpaca. Rendimientos y causas son fracciones (0.01 = 1 punto). */
+export interface ComparacionAlpaca {
+  actualizado: string;
+  desde: string;
+  hasta_simulacion: string;
+  rendimiento: {
+    simulacion_usd: number;
+    simulacion_mxn: number;
+    alpaca_usd: number;
+    /** Alpaca − simulación. */
+    diferencia: number;
+  };
+  /** Suman la diferencia. */
+  causas: {
+    comisiones_de_la_simulacion: number;
+    precio_de_ejecucion: number;
+    resto: number;
+  };
+  ordenes: { llenadas: number; canceladas: number; sin_precio_de_simulacion: number };
+  pesos_hoy: { activo: string; simulacion: number; alpaca: number; diferencia: number }[];
+  /** Lo que aportó cada activo, como fracción del valor inicial de cada cuenta. */
+  aporte_por_activo: { activo: string; simulacion_pct: number; alpaca_pct: number }[];
+  /** Las dos cuentas en base 100; `alpaca` es null los días que Alpaca no reporta. */
+  serie: { date: string; simulacion: number; alpaca: number | null }[];
+}
+
 /** Formato de output/balance.json (lo escribe agent/export.py del agente). */
 export interface SaldoAgente {
   currency: string;
@@ -111,6 +139,8 @@ export interface SaldoAgente {
   trades?: OrdenAgente[];
   /** La cuenta de prueba en Alpaca, si el agente ya la tiene (output/alpaca.json). */
   alpaca?: CuentaAlpaca;
+  /** Alpaca contra la simulación (output/comparacion.json), si el agente ya la escribe. */
+  comparacion?: ComparacionAlpaca;
 }
 
 interface Entorno {
@@ -129,24 +159,28 @@ async function leerArchivo(token: string, ruta: string): Promise<Response> {
   });
 }
 
-/** Lee la cuenta de Alpaca; si no existe o falla, la sección simplemente no se muestra. */
-async function obtenerCuentaAlpaca(token: string): Promise<CuentaAlpaca | undefined> {
+/** Lee un archivo opcional del agente; si no existe o falla, su sección simplemente no se muestra. */
+async function leerOpcional<T>(token: string, ruta: string): Promise<T | undefined> {
   try {
-    const respuesta = await leerArchivo(token, RUTA_ALPACA);
-    return respuesta.ok ? ((await respuesta.json()) as CuentaAlpaca) : undefined;
+    const respuesta = await leerArchivo(token, ruta);
+    return respuesta.ok ? ((await respuesta.json()) as T) : undefined;
   } catch {
     return undefined;
   }
 }
 
 export async function obtenerSaldoAgente(token: string): Promise<SaldoAgente> {
-  const [respuesta, alpaca] = await Promise.all([leerArchivo(token, RUTA_SALDO), obtenerCuentaAlpaca(token)]);
+  const [respuesta, alpaca, comparacion] = await Promise.all([
+    leerArchivo(token, RUTA_SALDO),
+    leerOpcional<CuentaAlpaca>(token, RUTA_ALPACA),
+    leerOpcional<ComparacionAlpaca>(token, RUTA_COMPARACION),
+  ]);
   if (respuesta.status === 404) {
     throw new Error(`Todavía no existe ${RUTA_SALDO} en la rama main de ${REPO_AGENTE}`);
   }
   if (!respuesta.ok) throw new Error(`GitHub respondió ${respuesta.status}`);
   const saldo = (await respuesta.json()) as SaldoAgente;
-  return alpaca ? { ...saldo, alpaca } : saldo;
+  return { ...saldo, ...(alpaca && { alpaca }), ...(comparacion && { comparacion }) };
 }
 
 export async function onRequestGet({ env }: { request: Request; env?: Entorno }): Promise<Response> {
