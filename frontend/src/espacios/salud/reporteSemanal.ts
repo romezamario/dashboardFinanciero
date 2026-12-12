@@ -5,7 +5,7 @@
 import { META_SEMANAL_MIN, sinDescartadas, type EtiquetaEjercicio } from "./ejercicio";
 import type { DiaEstres } from "./indicadores";
 import { num, promedio, restarDias, type DiaSalud } from "./salud";
-import { diferencia, domingoDe, formato, MINIMO_DIAS_SEMANA, resumenSemanal } from "./semanal";
+import { diferencia, domingoDe, fechasDeSemana, formato, MINIMO_DIAS_SEMANA, resumenSemanal } from "./semanal";
 import type { Veredicto } from "./viajes";
 
 export type GrupoReporte = "Sueño" | "Recuperación" | "Estrés" | "Actividad" | "Ejercicio";
@@ -20,6 +20,11 @@ export interface FilaReporte {
   anterior: string;
   cambio: string | null;
   veredicto: Veredicto;
+  /** true = más alto es mejor; null = ni mejor ni peor (hora de dormir). */
+  mejorAlto: boolean | null;
+  /** Valor de cada día de lunes a domingo (null = sin dato), para las mini
+   * barras de la pestaña Semana (ronda 4). Vacío = no aplica (sesiones). */
+  serie: (number | null)[];
 }
 
 export interface EjercicioSemana {
@@ -79,6 +84,7 @@ function filaPromedio(
     return { valor: promedio(v), n: v.length };
   };
   const actual = tramo(lunes, domingoDe(lunes));
+  const porFecha = new Map(dias.map((d) => [d.fecha, d]));
   const anterior = tramo(restarDias(lunes, 7), restarDias(lunes, 1));
   const texto = (v: number | null) => (v === null ? "—" : `${mil.format(Math.round(v))}${unidad}`);
   return {
@@ -89,6 +95,11 @@ function filaPromedio(
     anterior: texto(anterior.valor),
     cambio: actual.valor === null || anterior.valor === null ? null : conSigno(actual.valor - anterior.valor),
     veredicto: veredictoSimple(true, anterior.valor, actual.valor, umbral, actual.n >= MINIMO_DIAS_SEMANA && anterior.n >= MINIMO_DIAS_SEMANA),
+    mejorAlto: true,
+    serie: fechasDeSemana(lunes).map((f) => {
+      const d = porFecha.get(f);
+      return d ? leer(d) : null;
+    }),
   };
 }
 
@@ -111,6 +122,8 @@ export function armarReporte(
     anterior: formato(c.clave, c.anterior.valor),
     cambio: diferencia(c.clave, c.anterior.valor, c.actual.valor),
     veredicto: c.veredicto,
+    mejorAlto: c.mejorAlto,
+    serie: c.serie,
   }));
   filas.push(
     filaPromedio(dias, lunes, "Pasos por día", (d) => num(d.actividad?.steps), UMBRAL_REPORTE.pasos, ""),
@@ -129,6 +142,11 @@ export function armarReporte(
       anterior: ejercicioAnterior.diasConDatos ? mil.format(ejercicioAnterior.equivalentes) : "—",
       cambio: ejercicioAnterior.diasConDatos ? conSigno(ejercicio.equivalentes - ejercicioAnterior.equivalentes, " min") : null,
       veredicto: veredictoSimple(true, ejercicioAnterior.equivalentes, ejercicio.equivalentes, UMBRAL_REPORTE.equivalentes, comparable),
+      mejorAlto: true,
+      serie: fechasDeSemana(lunes).map((f) => {
+        const d = limpios.find((x) => x.fecha === f);
+        return d ? (d.ejercicio ?? []).reduce((t, s) => t + s.min_moderados + 2 * s.min_vigorosos, 0) : null;
+      }),
     },
     {
       grupo: "Ejercicio",
@@ -138,6 +156,8 @@ export function armarReporte(
       anterior: ejercicioAnterior.diasConDatos ? mil.format(ejercicioAnterior.sesiones) : "—",
       cambio: ejercicioAnterior.diasConDatos ? conSigno(ejercicio.sesiones - ejercicioAnterior.sesiones) : null,
       veredicto: veredictoSimple(true, ejercicioAnterior.sesiones, ejercicio.sesiones, UMBRAL_REPORTE.sesiones, comparable),
+      mejorAlto: true,
+      serie: [],
     },
   );
   return {
@@ -179,6 +199,36 @@ export function frasesReporte(r: ReporteSemanal): string[] {
   );
   frases.push(`${r.noches} de 7 noches con datos.`);
   return frases;
+}
+
+const MINUSCULA: Record<string, string> = {
+  "Sueño": "el sueño",
+  "Hora de dormir": "la hora de dormir",
+  HRV: "la HRV",
+  "FC en reposo": "la FC en reposo",
+  "Recuperación": "la recuperación",
+  "Estrés de día": "el estrés de día",
+  Pasos: "los pasos",
+  "Calorías activas": "las calorías activas",
+  "Minutos de ejercicio": "el ejercicio",
+  Sesiones: "las sesiones",
+};
+
+/** Una frase que abre la pestaña Semana (ronda 4): qué mejoró y qué empeoró,
+ * o que fue pareja; los detalles van en la lista de abajo. */
+export function titularSemana(r: ReporteSemanal): string {
+  if (!r.diasConDatos) return "No llegaron datos del anillo esta semana.";
+  const nombres = (v: Veredicto) => {
+    const n = [...new Set(r.filas.filter((f) => f.veredicto === v).map((f) => MINUSCULA[nombreCorto(f)] ?? nombreCorto(f).toLowerCase()))];
+    // "el ejercicio" ya incluye las sesiones.
+    return n.includes("el ejercicio") ? n.filter((x) => x !== "las sesiones") : n;
+  };
+  const mejoro = nombres("mejor");
+  const empeoro = nombres("peor");
+  if (!mejoro.length && !empeoro.length)
+    return r.filas.some((f) => f.veredicto === "igual") ? "Semana pareja: nada cambió lo suficiente contra la anterior." : "Todavía no hay dos semanas con datos para comparar.";
+  const partes = [mejoro.length ? `mejoró ${lista(mejoro)}` : null, empeoro.length ? `empeoró ${lista(empeoro)}` : null].filter(Boolean).join("; ");
+  return `${partes.charAt(0).toUpperCase()}${partes.slice(1)}.`;
 }
 
 function lista(x: readonly string[]): string {

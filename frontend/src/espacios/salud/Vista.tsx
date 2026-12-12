@@ -12,10 +12,10 @@ import {
   type DiaSalud,
   type LecturaBateria,
 } from "./salud";
-import { BarraInferior, EstadoSubida, GruposEscritorio, JalarParaActualizar, MarcoSalud, MenuMas, PildoraBateria, SelectorDia, Siluetas, SubPestanas } from "./AppMovil";
+import { BarraInferior, Entrada, EstadoSubida, GruposEscritorio, JalarParaActualizar, MarcoSalud, MenuMas, PildoraBateria, SelectorDia, Siluetas, SubPestanas } from "./AppMovil";
 import { ActividadHoy, ParaHoy, ResumenNoche, SemanaNoches, TarjetaTendencia, VsNormal } from "./HoySalud";
 import { ComoTeSientes, ComparativaSensaciones } from "./SensacionesSalud";
-import { borrarSensacion, guardarSensacion, obtenerSensaciones, type RegistroSensacion } from "./sensaciones";
+import { borrarSensacion, diaSinAnotar, guardarSensacion, obtenerSensaciones, type RegistroSensacion } from "./sensaciones";
 import { celdasHR } from "./salud";
 import { diasConTemperatura } from "./indicadores";
 import { esTelefono, fechaHumana, periodoInicial } from "./experiencia";
@@ -218,6 +218,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
 
   const tendencias = pestana === "sueno" || pestana === "corazon" || pestana === "temperatura" || pestana === "actividad";
   const irAColector = () => cambiarPestana("colector");
+  const verPorque = () => document.getElementById("vs-normal")?.scrollIntoView({ behavior: "smooth", block: "start" });
   // Noche: qué trae (las del historial de la app no tienen fases ni FC).
   const conFases = !!nocheElegida && segmentosHipnograma(nocheElegida.noche).length > 0;
   const conSenales = !!nocheElegida && (serieNoche(nocheElegida.noche, "hr").length > 0 || serieNoche(nocheElegida.noche, "hrv").length > 0);
@@ -284,10 +285,11 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
           <>
             <GruposEscritorio pestana={pestana} onGrupo={(g) => cambiarPestana(pestanaAlTocarGrupo(g, pestana, ultimas))} />
             <SubPestanas pestana={pestana} onCambiar={cambiarPestana} />
+            <Entrada clave={pestana}>
 
             {tendencias && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
-                <div className="min-w-0 flex-1 sm:w-auto sm:flex-none [&>div]:flex [&>div]:w-full [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none" role="group" aria-label="Periodo de las tendencias">
+                <div className="min-w-0 flex-1 sm:w-auto sm:flex-none [&>div]:flex [&>div]:w-full [&_button]:min-h-11 sm:[&_button]:min-h-0 [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none" role="group" aria-label="Periodo de las tendencias">
                   <Segmentado opciones={OPCIONES_PERIODO} valor={String(periodo)} onCambiar={(v) => setPeriodo(Number(v))} />
                 </div>
                 {historial && (
@@ -296,7 +298,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                       onClick={() => setVerHistorial((v) => !v)}
                       aria-expanded={verHistorial}
                       aria-label={verHistorial ? "Ocultar desde cuándo hay datos" : "Ver desde cuándo hay datos"}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold sm:hidden"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold sm:hidden"
                       style={{ border: "1px solid var(--border)", color: verHistorial ? "var(--marca)" : "var(--text-muted)" }}
                     >
                       i
@@ -312,6 +314,8 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             {pestana === "hoy" && (
               <>
                 <AvisoResumenListo hoy={hoy} onVer={() => cambiarPestana("semana")} />
+                {/* Escritorio: "Para hoy" a todo lo ancho, arriba de las dos columnas (ronda 4). */}
+                <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} onPorque={verPorque} className="hidden lg:block" />
                 <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 lg:items-start">
                   <div className="space-y-4 sm:space-y-6">
                     <Panel titulo="Tu día" nota="Puntuaciones de 0 a 100 calculadas con tus datos del anillo y tus líneas base (no son las de Oura). Desliza a los lados para ver otro día.">
@@ -325,23 +329,34 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                             registro={sensaciones.find((r) => r.fecha === diaHoyElegido)}
                             onGuardar={guardarSentir}
                             onBorrar={borrarSentir}
+                            registros={sensaciones}
+                            ayer={diaHoyElegido === hoy ? diaSinAnotar(dias, sensaciones, diaHoyElegido) : null}
                           />
                         </div>
                       </SelectorDia>
                     </Panel>
-                    <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} />
+                    <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} onPorque={verPorque} className="lg:hidden" />
                   </div>
+                  <div id="vs-normal" className="scroll-mt-16">
                   <Panel titulo="vs. tu normal" nota="Cada valor del día contra tu rango normal: tu promedio ± 1 desviación de los 30 días anteriores (hace falta 3 noches o más).">
                     <VsNormal dias={dias} fecha={diaHoyElegido} />
                   </Panel>
+                  </div>
                 </div>
               </>
             )}
 
             {pestana === "historial" && (
               <>
-                <Panel titulo="Tus puntuaciones de los últimos 30 días">
-                  <HistorialPuntuaciones dias={dias} />
+                <Panel titulo="Tus puntuaciones en el tiempo">
+                  <HistorialPuntuaciones
+                    dias={dias}
+                    registros={sensaciones}
+                    onAbrirDia={(f) => {
+                      setDiaHoy(f);
+                      cambiarPestana("hoy");
+                    }}
+                  />
                 </Panel>
                 {diasConPuntajesOura(dias).length > 0 && (
                   <Panel
@@ -355,7 +370,10 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             )}
 
             {pestana === "semana" && (
-              <Panel titulo="Resumen semanal: sueño, recuperación y estrés" nota="Cada domingo se cierra la semana (lunes a domingo) y se compara contra la anterior.">
+              <Panel
+                titulo="Tu semana"
+                nota={'Cada domingo se cierra la semana (lunes a domingo) y se compara contra la anterior. Promedios por día; una métrica se compara con al menos 3 días en cada semana. "Igual" = cambió menos de 15 min de sueño, 3 ms de HRV, 2 lpm, 5 puntos de recuperación, 5 puntos de % de estrés, 1,000 pasos o 50 kcal. El ejercicio es la suma de la semana (igual si cambió menos de 20 min o 1 sesión); para los 150 min de la OMS un minuto vigoroso cuenta doble. La hora de dormir no se califica. Las barritas son cada día, de lunes a domingo.'}
+              >
                 <ResumenSemanal dias={dias} estres={estres} hoy={hoy} />
               </Panel>
             )}
@@ -430,7 +448,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                 <Panel titulo="Horario de sueño (hora de dormir → despertar)">
                   <ConstanciaHorario dias={enPeriodo} />
                   <div className="mt-2">
-                    <HorarioSueno dias={enPeriodo} />
+                    <HorarioSueno dias={enPeriodo} historia={dias} />
                   </div>
                 </Panel>
               </>
@@ -489,17 +507,18 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
             {pestana === "actividad" && (
               <>
                 <ActividadHoy dias={dias} hoy={hoy} />
-                <TarjetaTendencia titulo="Pasos" dias={enPeriodo} leer={leerPasos} unidad="pasos" color="var(--series-1)" mejorAlto nota="Pasos y calorías los calcula open_health con el movimiento del anillo.">
+                <TarjetaTendencia titulo="Pasos en el periodo" dias={enPeriodo} leer={leerPasos} unidad="pasos" color="var(--series-1)" mejorAlto promedio nota="Pasos y calorías los calcula open_health con el movimiento del anillo.">
                   <ActividadDiaria dias={enPeriodo} />
                 </TarjetaTendencia>
                 <Panel
                   titulo="Sesiones de ejercicio"
                   nota="Detectadas por el colector: 10 min o más seguidos con 3 MET o más (caminar rápido cuenta como moderado). El tipo es una sugerencia hasta que lo confirmas; la FC puede faltar si el anillo no leyó buenos latidos en movimiento."
                 >
-                  <EjercicioSalud dias={enPeriodo} historia={dias ?? undefined} />
+                  <EjercicioSalud dias={enPeriodo} historia={dias ?? undefined} sinMetaSemanal={periodo === 7} />
                 </Panel>
               </>
             )}
+            </Entrada>
           </>
         )}
       <JalarParaActualizar

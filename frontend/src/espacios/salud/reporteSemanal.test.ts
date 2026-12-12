@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../lib/supabase", () => ({ supabase: {} }));
 
-import { armarReporte, frasesReporte } from "./reporteSemanal";
+import { armarReporte, frasesReporte, titularSemana } from "./reporteSemanal";
 import type { DiaSalud, Noche, SesionEjercicio } from "./salud";
 
 const fecha = (i: number) => new Date(Date.UTC(2026, 10, 2 + i)).toISOString().slice(0, 10); // 0 = lunes 2 nov
@@ -65,5 +65,14 @@ describe("reporte semanal", () => {
     const vacio = armarReporte([], [], [], fecha(7));
     expect(frasesReporte(vacio)[0]).toMatch(/No llegaron datos/);
     expect(vacio.filas.every((f) => f.veredicto === "sin-dato")).toBe(true);
+  });
+
+  it("titular y barritas por día (ronda 4)", () => {
+    expect(titularSemana(r)).toBe("Mejoró los pasos y el ejercicio; empeoró el sueño.");
+    expect(fila("Sueño").serie).toEqual([360, 360, 360, 360, 360, 360, 360]);
+    expect(fila("Pasos").serie).toHaveLength(7);
+    expect(fila("Minutos de ejercicio").serie).toEqual([60, 0, 0, 60, 0, 0, 0]);
+    expect(fila("Sesiones").serie).toEqual([]);
+    expect(titularSemana(armarReporte([], [], [], fecha(7)))).toMatch(/No llegaron datos/);
   });
 });

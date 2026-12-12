@@ -129,3 +129,8 @@ export function posicionHora18(hhmm?: string | null): number | null {
   const [h, m] = hhmm.split(":").map(Number);
   return ((((h - 18 + 24) % 24) * 60 + m) / 1440) * 100;
 }
+
+/** true si el sistema pide "Reducir movimiento" (ronda 4: entonces no se anima nada). */
+export function movimientoReducido(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}

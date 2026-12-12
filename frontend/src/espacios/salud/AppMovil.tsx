@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { estadoSubida, fechaHumana, fechaVecina, useDeslizar, type NivelSubida } from "./experiencia";
+import { estadoSubida, fechaHumana, fechaVecina, movimientoReducido, useDeslizar, type NivelSubida } from "./experiencia";
 import { nivelBateria, haceCuanto, type LecturaBateria } from "./salud";
 import { AMARILLO_AVISO } from "./formatoSalud";
 import { BotonTema } from "../../components/BotonTema";
@@ -68,7 +68,15 @@ export function MarcoSalud({
   }, []);
 
   return (
-    <div style={{ background: "var(--page-plane)", minHeight: "100vh" }}>
+    <div
+      style={{
+        background: "var(--page-plane)",
+        minHeight: "100vh",
+        // Ronda 4: el gris de notas de Salud con contraste 4.5:1 en claro y oscuro
+        // (el compartido daba 3.5:1 en claro). Solo dentro de Salud.
+        ["--text-muted" as string]: "color-mix(in srgb, var(--text-secondary) 82%, var(--surface-1))",
+      }}
+    >
       <header
         className="sticky top-0 z-30 sm:static"
         style={{
@@ -191,7 +199,7 @@ export function SubPestanas({ pestana, onCambiar }: { pestana: Pestana; onCambia
   }
   if (grupo.pestanas.length < 2) return null;
   return (
-    <div className="[&>div]:flex [&>div]:w-full [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none">
+    <div className="[&>div]:flex [&>div]:w-full [&_button]:min-h-11 sm:[&_button]:min-h-0 [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none">
       <Segmentado opciones={grupo.pestanas} valor={pestana} onCambiar={onCambiar} />
     </div>
   );
@@ -282,7 +290,7 @@ export function PildoraBateria({ ultima, onTocar }: { ultima: LecturaBateria | n
   return (
     <button
       onClick={onTocar}
-      className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums"
+      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium tabular-nums"
       style={{
         border: `1px solid ${nivel === "ok" ? "var(--border)" : COLOR_PILA[nivel]}`,
         background: nivel === "ok" ? "var(--surface-1)" : `color-mix(in srgb, ${COLOR_PILA[nivel]} 18%, var(--surface-1))`,
@@ -478,6 +486,25 @@ export function Siluetas() {
           <div className="mt-4 rounded-lg" style={{ height: alto, background: "var(--gridline)", opacity: 0.6 }} />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Contenido de una vista: al cambiar `clave` (otra sub-pestaña) entra con un
+ * deslizamiento corto de 0.2 s (ronda 4). Nada si el sistema pide reducir
+ * movimiento, ni en la primera carga. */
+export function Entrada({ clave, children }: { clave: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const anterior = useRef(clave);
+  useEffect(() => {
+    if (anterior.current === clave) return;
+    anterior.current = clave;
+    if (movimientoReducido()) return;
+    ref.current?.animate?.([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
+  }, [clave]);
+  return (
+    <div ref={ref} className="space-y-4 sm:space-y-6">
+      {children}
     </div>
   );
 }

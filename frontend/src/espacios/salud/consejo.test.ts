@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoContraBanda, horaSugeridaDormir, nivelContraBanda, paraHoy, unirMotivos, vsNormal } from "./consejo";
+import { contarFueraDeNormal, estadoContraBanda, horaSugeridaDormir, nivelContraBanda, paraHoy, unirMotivos, vsNormal } from "./consejo";
 import { fechaHumana, posicionHora18, ventanaNoches } from "./experiencia";
 import type { DiaEstres } from "./indicadores";
 import type { DiaSalud } from "./salud";
@@ -132,5 +132,13 @@ describe("fechas y semana", () => {
     expect(posicionHora18("18:00")).toBe(0);
     expect(posicionHora18("06:00")).toBe(50);
     expect(posicionHora18("x")).toBeNull();
+  });
+});
+
+describe("contarFueraDeNormal", () => {
+  it("cuenta solo lo que se salió hacia el lado malo", () => {
+    // HRV 40 = fuera y malo; FC 55.2 = apenas; temperatura baja = neutra.
+    expect(contarFueraDeNormal(vsNormal(historia({ hrv_ms: 40, rhr: 55.2, skin_temp: 34 })))).toBe(1);
+    expect(contarFueraDeNormal([])).toBe(0);
   });
 });

@@ -8,9 +8,11 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Line,
   LineChart,
+  ReferenceArea,
   ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
@@ -28,8 +30,10 @@ import {
   extremoNoche,
   extremoPuntual,
   fasesPorNoche,
+  horarioHabitual,
   horarioSueno,
   haceCuanto,
+  MINUTOS_NOCHE_TARDE,
   minutosDormido,
   mismoExtremo,
   nivelBateria,
@@ -67,7 +71,7 @@ export function Panel({ titulo, nota, children, acciones }: { titulo: string; no
               onClick={() => setVerNota((v) => !v)}
               aria-expanded={verNota}
               aria-label={verNota ? "Ocultar explicación" : "Ver explicación"}
-              className="ml-1.5 inline-flex h-5 w-5 translate-y-0.5 items-center justify-center rounded-full align-baseline text-[11px] font-semibold sm:hidden"
+              className="-my-1 ml-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full align-middle text-xs font-semibold sm:hidden"
               style={{ border: "1px solid var(--border)", color: verNota ? "var(--marca)" : "var(--text-muted)" }}
             >
               i
@@ -77,7 +81,7 @@ export function Panel({ titulo, nota, children, acciones }: { titulo: string; no
         {acciones}
       </div>
       {nota && (
-        <p className={`mt-1 text-xs sm:block ${verNota ? "block" : "hidden"}`} style={{ color: "var(--text-muted)" }}>
+        <p className={`mt-1 text-[13px] sm:block sm:text-xs ${verNota ? "block" : "hidden"}`} style={{ color: "var(--text-muted)" }}>
           {nota}
         </p>
       )}
@@ -216,7 +220,7 @@ export function Hipnograma({ dia }: { dia: DiaSalud | undefined }) {
   ];
   return (
     <div>
-      <div className="flex text-[11px]" style={{ color: "var(--text-muted)" }}>
+      <div className="flex text-xs" style={{ color: "var(--text-muted)" }}>
         <div className="w-20 shrink-0" />
         <div className="flex flex-1 justify-between">
           <span>{n.start ?? horaDe(ini, zona)}</span>
@@ -394,16 +398,17 @@ export function FasesPorNoche({ dias }: { dias: readonly DiaSalud[] }) {
   const datos = useMemo(() => fasesPorNoche(dias), [dias]);
   if (!datos.length) return <Vacio>Aún no hay noches registradas.</Vacio>;
   const conDeuda = datos.some((d) => d.deudaAcumulada !== null);
+  const deudaFinal = datos.filter((d) => d.deudaAcumulada !== null).at(-1)?.deudaAcumulada ?? null;
   return (
     <div>
-      <Leyenda items={[...leyendaFases, { color: "var(--baseline)", texto: "Meta 8 h" }]} />
+      <Leyenda items={leyendaFases} />
       <div className="mt-2 h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={datos} margin={{ top: 4, right: 8, bottom: 0, left: -8 }}>
+          <BarChart data={datos} margin={{ top: 4, right: 28, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis ticks={marcasHoras(Math.max(480, ...datos.map((d) => d.profundo + d.ligero + d.rem + d.despierto)))} tickFormatter={ejeHoras} tick={EJE} axisLine={false} tickLine={false} />
-            <ReferenceLine y={480} stroke="var(--baseline)" strokeDasharray="4 4" />
+            <ReferenceLine y={480} stroke="var(--baseline)" strokeDasharray="4 4" label={{ value: "8 h", position: "right", fill: "var(--text-muted)", fontSize: 11 }} />
             <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) => {
@@ -429,10 +434,27 @@ export function FasesPorNoche({ dias }: { dias: readonly DiaSalud[] }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {/* Ronda 4: la deuda como cifra; la gráfica solo si hay deuda. */}
       <p className="mt-4 text-xs" style={{ color: "var(--text-secondary)" }}>
         Deuda de sueño acumulada
       </p>
-      {conDeuda ? (
+      {deudaFinal !== null && deudaFinal > 0 && (
+        <p className="text-xl font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
+          Debes {horasMin(deudaFinal)}{" "}
+          <span className="text-xs font-normal" style={{ color: "var(--text-muted)" }}>
+            al {fechaCorta(datos.filter((d) => d.deudaAcumulada !== null).at(-1)!.fecha)}
+          </span>
+        </p>
+      )}
+      {!conDeuda ? (
+        <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+          Sin deuda de sueño calculada en este periodo.
+        </p>
+      ) : deudaFinal === 0 && datos.every((d) => !d.deudaAcumulada) ? (
+        <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+          Sin deuda de sueño: dormiste lo suficiente.
+        </p>
+      ) : (
         <div className="mt-1 h-32">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={datos} margin={{ top: 4, right: 8, bottom: 0, left: -8 }}>
@@ -453,8 +475,6 @@ export function FasesPorNoche({ dias }: { dias: readonly DiaSalud[] }) {
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-      ) : (
-        <Vacio>Sin deuda de sueño calculada.</Vacio>
       )}
     </div>
   );
@@ -569,13 +589,31 @@ export function Temperatura({ dias }: { dias: readonly DiaSalud[] }) {
 
 // -------------------------------------------------- 7. horario de sueño
 
-export function HorarioSueno({ dias }: { dias: readonly DiaSalud[] }) {
+const BANDA_HABITUAL = "color-mix(in srgb, var(--series-1) 18%, transparent)";
+
+/** Ronda 4: tu horario habitual (mediana de 14 noches) sombreado y en naranja
+ * las noches que te dormiste 45 min o más tarde que eso. */
+export function HorarioSueno({ dias, historia = dias }: { dias: readonly DiaSalud[]; historia?: readonly DiaSalud[] }) {
   const datos = useMemo(() => horarioSueno(dias), [dias]);
+  const habitual = useMemo(() => horarioHabitual(historia, dias.at(-1)?.fecha), [historia, dias]);
   if (!datos.length) return <Vacio>Aún no hay noches registradas.</Vacio>;
-  const ejeMin = Math.max(0, Math.floor(Math.min(...datos.map((d) => d.rango[0])) / 60) * 60 - 60);
-  const ejeMax = Math.ceil(Math.max(...datos.map((d) => d.rango[1])) / 60) * 60 + 60;
+  const extremos = habitual ? [habitual.dormir, habitual.despertar] : [];
+  const ejeMin = Math.max(0, Math.floor(Math.min(...datos.map((d) => d.rango[0]), ...extremos) / 60) * 60 - 60);
+  const ejeMax = Math.ceil(Math.max(...datos.map((d) => d.rango[1]), ...extremos) / 60) * 60 + 60;
+  const tarde = (d: (typeof datos)[number]) => !!habitual && d.rango[0] - habitual.dormir >= MINUTOS_NOCHE_TARDE;
+  const tardes = datos.filter(tarde).length;
   return (
-    <div className="h-56">
+    <div>
+    {habitual && (
+      <Leyenda
+        items={[
+          { color: BANDA_HABITUAL, texto: `Tu horario habitual ${relojDesde18(habitual.dormir)}–${relojDesde18(habitual.despertar)}` },
+          { color: "var(--series-1)", texto: "Noche" },
+          ...(tardes ? [{ color: "var(--series-2)", texto: `Te dormiste ${MINUTOS_NOCHE_TARDE} min o más tarde (${tardes})` }] : []),
+        ]}
+      />
+    )}
+    <div className="mt-2 h-56">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={datos} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--gridline)" />
@@ -598,9 +636,15 @@ export function HorarioSueno({ dias }: { dias: readonly DiaSalud[] }) {
               return <Caja titulo={fechaCorta(d.fecha)} lineas={[`Dormir: ${relojDesde18(d.rango[0])}`, `Despertar: ${relojDesde18(d.rango[1])}`]} />;
             }}
           />
-          <Bar dataKey="rango" fill="var(--series-1)" radius={[4, 4, 4, 4]} maxBarSize={20} isAnimationActive={false} />
+          {habitual && <ReferenceArea y1={habitual.dormir} y2={habitual.despertar} fill={BANDA_HABITUAL} fillOpacity={1} ifOverflow="extendDomain" />}
+          <Bar dataKey="rango" radius={[4, 4, 4, 4]} maxBarSize={20} isAnimationActive={false}>
+            {datos.map((d) => (
+              <Cell key={d.fecha} fill={tarde(d) ? "var(--series-2)" : "var(--series-1)"} />
+            ))}
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
+    </div>
     </div>
   );
 }
@@ -715,7 +759,7 @@ export function CalendarioSueno({
           );
         })}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-1.5 text-[11px]" style={{ color: "var(--text-secondary)" }}>
+      <ul className="mt-3 flex flex-wrap gap-1.5 text-xs" style={{ color: "var(--text-secondary)" }}>
         {LEYENDA_EFICIENCIA.map((l) => (
           <li key={l.nivel} className="flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: colorEficiencia(l.nivel === "buena" ? 100 : l.nivel === "regular" ? 80 : 0) }}>
             {l.texto}

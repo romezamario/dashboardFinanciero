@@ -331,6 +331,22 @@ minutes Monday→day; ignores `no_ejercicio` labels). (7) Colector: status + bat
 something is wrong). (8) `MarcoSalud` `tituloCompacto`: the sticky bar says the view ("Noche · Anoche", "Corazón y estrés · 30 d"). (9) Period
 "Historial desde…" behind an "i" on phones. (10) 30-day chart: Y from 40 (`ejeHistorial`, puntuaciones.ts), legend chips with the last value that
 highlight a line. Checked in Playwright with mocked Supabase (iPhone 13 dark/light, 1280; no overflow, no console errors); RLS test run locally.
+**Salud UX/UI pass 4 (2026-12-12, Mario approved all 10 proposals: "aplica todas")**: proposal doc https://claude.ai/artifact/TXC9Z64mpn9sN1sibsQbud.
+(1) `ParaHoy` takes `onPorque`: when `contarFueraDeNormal` (consejo.ts) > 0 it shows "Por qué: N valores fuera de tu normal ↓" (scrolls to `#vs-normal`)
+instead of repeating the motives; on lg it renders full width above the two columns (`className` hidden/lg:hidden). (2) Exercise days are one line
+(`FilaDia`): ✓ confirms the suggestion, ✎ opens "Todo el día como…" + the sessions; "Confirmar las N sugerencias" over the list confirms every pending
+one of the visible days. (3) Semana: `titularSemana` (reporteSemanal.ts) opens with one sentence, mejoró/empeoró in one card, each row has
+`serie` (7 values Mon→Sun, from `CambioSemana.serie` in semanal.ts / `fechasDeSemana`) drawn as `MiniBarras`; rows with no data are hidden; the rules
+moved to the Panel "i". (4) Actividad: the Pasos card is `TarjetaTendencia promedio` (period average); the OMS tile is hidden on 7 d (`sinMetaSemanal`).
+(5) `ComoTeSientes` shows `textoProgreso` ("Llevas N de `DIAS_PARA_AFINAR` = 21 días…") and "¿Y ayer?" (`diaSinAnotar`, sensaciones.ts). (6) Relaciones
+draws only definitions with ≥ `MINIMO_PARES` pairs; the rest in one "Faltan datos para" line. (7) `HistorialPuntuaciones`: 30 d / 90 d / 1 año
+(≥ 90 d → `promedioPorSemana`, puntuaciones.ts), tapping a point offers "Ver … en Hoy" (`onAbrirDia` sets the Hoy day), hollow recovery dot on days
+noted "Cansado". (8) Sueño: "8 h" label on the goal line; debt as a number + chart only when > 0; `HorarioSueno` shades `horarioHabitual` (salud.ts,
+median of 14 nights, needs `historia`) and paints nights ≥ `MINUTOS_NOCHE_TARDE` = 45 min later orange (`--series-2`). (9) `PildoraBateria` nowrap;
+`MarcoSalud` overrides `--text-muted` inside Salud with `color-mix(secondary 82%, surface-1)` (4.8:1 light / 6.9:1 dark; the shared one is 3.5:1 in
+light); Panel notes 13 px on phones, 11 px texts → 12, period/sub-tab buttons 44 px tall on phones, "i" buttons 28 px. (10) `Entrada` (AppMovil.tsx)
+fades/slides each view in 0.2 s on tab change and the rings fill in 0.4 s (Web Animations API), both skipped when `movimientoReducido()` (experiencia.ts).
+Checked in Playwright with mocked Supabase (iPhone 13 dark/light, 1280; no overflow, no console errors).
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
 like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the

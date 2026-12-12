@@ -367,16 +367,25 @@ panel Colector.
   estrés de ayer si pasó del 30%) y **"vs. tu normal"**: HRV, FC en reposo, temperatura, respiración, sueño y
   pasos contra tu rango (promedio ± 1 desviación de los 30 días anteriores), con una barrita de tu rango y
   dónde caes; lo que está fuera va primero, solo se pinta amarillo lo que de verdad se salió (una
-  temperatura o respiración baja no cuenta como mala) y lo que apenas se salió va en gris. Bajo los anillos,
-  **"¿Cómo te sientes?"** (con energía / normal / cansado y una nota opcional, uno por día).
-- **Historial**: tus tres puntuaciones de los últimos 30 días (tocar una la resalta) y los puntajes de la
-  app de Oura.
+  temperatura o respiración baja no cuenta como mala) y lo que apenas se salió va en gris. "Para hoy" no
+  repite esos valores: dice cuántos se salieron y al tocarlo baja a "vs. tu normal" (en la computadora va a
+  todo lo ancho, arriba). Bajo los anillos, **"¿Cómo te sientes?"** (con energía / normal / cansado y una nota
+  opcional, uno por día), con un contador "Llevas N de 21 días para afinar tu recuperación" y, si no anotaste
+  ayer, un "¿Y ayer?" con los tres emojis.
+- **Historial**: tus tres puntuaciones en 30 d, 90 d o 1 año (desde 90 días, promedio por semana); tocar un
+  nombre resalta su línea y tocar un punto ofrece abrir ese día en Hoy. Los días que anotaste "Cansado" llevan
+  un punto hueco en la recuperación. Abajo, los puntajes de la app de Oura.
+- **Tendencias de sueño**: la meta de 8 h es una línea rotulada; la deuda acumulada sale como cifra ("Debes
+  2 h 10 min") y su gráfica solo si hay deuda. El horario de sueño sombrea tu horario habitual (mediana de
+  las últimas 14 noches) y pinta en naranja las noches que te dormiste 45 min o más tarde.
 - **Noche**: una tira de 7 noches (barra = horas, color = eficiencia), el resumen de la noche elegida (horas,
   eficiencia, despertares, horario), sus fases, bloques y ritmo cardiaco; el calendario del mes está en "Ver
   el mes completo". Si una noche no trae fases o ritmo cardiaco (las del historial de la app), lo dice en una
   línea en vez de mostrar cajas vacías.
 - **Actividad** abre con "Hoy": pasos contra 8,000, calorías activas, minutos de ejercicio y tu semana
-  contra los 150 min de la OMS.
+  contra los 150 min de la OMS. Debajo, los pasos del periodo como promedio por día. Cada día con ejercicio
+  va en una línea: ✓ confirma el tipo sugerido y ✎ lo cambia o muestra las sesiones; "Confirmar las N
+  sugerencias" confirma todas las de la lista de un toque.
 - **Colector**: arriba el estado y la pila; corridas por hora, fallas y huecos están en "Ver detalle"
   (abierto solo si algo está mal).
 - **Corazón, Temperatura y Actividad**: cada métrica es una tarjeta con el último valor, si está en tu rango y
@@ -385,15 +394,18 @@ panel Colector.
   necesita el dashboard, o si no pudo actualizarse sola desde el repo (el colector se actualiza solo
   en cada lectura horaria).
 - **Semana**: cada domingo se cierra la semana (lunes a domingo) y se compara contra la anterior:
-  sueño, hora de dormir, HRV, FC en reposo, recuperación y estrés de día, con lo que mejoró y lo que
-  empeoró. Los domingos y lunes, "Hoy" tiene una píldora "Resumen semanal listo".
+  sueño, hora de dormir, HRV, FC en reposo, recuperación y estrés de día. Abre con una frase (qué mejoró y
+  qué empeoró), y cada indicador lleva 7 barritas (una por día), su valor de la semana y el de la anterior;
+  los indicadores sin datos no salen. Las reglas de "igual" están tras la "i". Los domingos y lunes, "Hoy"
+  tiene una píldora "Resumen semanal listo".
 - **Reporte semanal (en la pestaña Semana)**: además de sueño, recuperación y estrés, compara pasos y
   calorías activas por día y el ejercicio de la semana (sesiones y minutos contra los 150 de la OMS; las
   sesiones marcadas "no fue ejercicio" no cuentan). Se calcula al abrir la pestaña; no se envía por correo.
 - **Relaciones**: primero "Cómo te sentiste vs. tus puntuaciones" (tu recuperación y sueño promedio según
   lo que anotaste en Hoy, para saber si las fórmulas aciertan); luego cada punto es un día: estrés del día contra el sueño y la HRV de esa noche, hora de
   dormir contra HRV y sueño contra el estrés del día siguiente, con la tendencia y una frase (son
-  asociaciones, no causas). Se pueden quitar los días de viaje.
+  asociaciones, no causas). Solo se dibujan las que tienen 5 días o más; las demás se listan en una línea
+  "Faltan datos para". Se pueden quitar los días de viaje.
 - **Viajes**: marca un viaje (lugar, salida, regreso, zona horaria) y compara sueño, hora de dormir,
   HRV, FC en reposo, recuperación y estrés de los 14 días antes, durante y los 3 días al regresar. Si
   la laptop estuvo en otra zona horaria, lo propone solo ("¿Fue un viaje?").

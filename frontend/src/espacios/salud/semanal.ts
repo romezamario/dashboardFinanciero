@@ -25,6 +25,9 @@ export function semanaParaResumir(hoy: string): string {
 
 export const domingoDe = (lunes: string) => restarDias(lunes, -6);
 
+/** Las 7 fechas de la semana que empieza en `lunes`. */
+export const fechasDeSemana = (lunes: string) => Array.from({ length: 7 }, (_, i) => restarDias(lunes, -i));
+
 export type Grupo = "Sueño" | "Recuperación" | "Estrés";
 
 const GRUPO: Record<ClaveEfecto, Grupo> = {
@@ -43,6 +46,9 @@ export interface CambioSemana {
   actual: ValorTramo;
   anterior: ValorTramo;
   veredicto: Veredicto;
+  mejorAlto: boolean | null;
+  /** Valor de cada día, de lunes a domingo (null = sin dato); mini barras, ronda 4. */
+  serie: (number | null)[];
 }
 
 export interface ResumenSemana {
@@ -56,6 +62,8 @@ export interface ResumenSemana {
 export function resumenSemanal(dias: readonly DiaSalud[], estres: readonly DiaEstres[], lunes: string): ResumenSemana {
   const domingo = domingoDe(lunes);
   const antes = restarDias(lunes, 7);
+  const porFecha = new Map(dias.map((d) => [d.fecha, d]));
+  const fechas = fechasDeSemana(lunes);
   const cambios = lectoresDia(dias, estres).map((l) => {
     const actual = promedioTramo(dias, lunes, domingo, l.leer);
     const anterior = promedioTramo(dias, antes, restarDias(lunes, 1), l.leer);
@@ -66,6 +74,11 @@ export function resumenSemanal(dias: readonly DiaSalud[], estres: readonly DiaEs
       actual,
       anterior,
       veredicto: veredicto(l.clave, l.mejorAlto, anterior, actual, MINIMO_DIAS_SEMANA),
+      mejorAlto: l.mejorAlto,
+      serie: fechas.map((f) => {
+        const d = porFecha.get(f);
+        return d ? l.leer(d) : null;
+      }),
     };
   });
   const noches = dias.filter((d) => d.noche && d.fecha >= lunes && d.fecha <= domingo).length;

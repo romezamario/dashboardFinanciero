@@ -61,7 +61,7 @@ export function BloquesSueno({ dia }: { dia: DiaSalud | undefined }) {
           );
         })}
       </div>
-      <div className="mt-1 flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+      <div className="mt-1 flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
         {[0, 6, 12, 18, 24].map((h) => (
           <span key={h}>{relojDesde18(h * 60)}</span>
         ))}

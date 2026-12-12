@@ -227,3 +227,9 @@ export function unirMotivos(m: readonly string[]): string {
   if (m.length <= 1) return `${m[0] ?? ""}.`;
   return `${m.slice(0, -1).join(", ")} y ${m.at(-1)}.`;
 }
+
+/** Cuántos valores del día se salieron de tu normal hacia el lado malo (los
+ * que pinta en amarillo "vs. tu normal"; "Para hoy" remite a ellos, ronda 4). */
+export function contarFueraDeNormal(filas: readonly FilaNormal[]): number {
+  return filas.filter((f) => f.nivel === "fuera" && f.tono === "malo").length;
+}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../lib/supabase", () => ({ supabase: {} }));
 
 import { recuperacion } from "./indicadores";
-import { ejeHistorial, historialPuntuaciones, minutosDesde18, nivelDe, puntuacionActividad, puntuacionSueno } from "./puntuaciones";
+import { ejeHistorial, historialPuntuaciones, promedioPorSemana, minutosDesde18, nivelDe, puntuacionActividad, puntuacionSueno } from "./puntuaciones";
 import type { DiaSalud, Noche, SesionEjercicio } from "./salud";
 
 const noche = (cambios: Partial<Noche> = {}): Noche => ({
@@ -116,5 +116,17 @@ describe("ejeHistorial", () => {
     expect(ejeHistorial([80, 72, null, 95])).toEqual({ min: 40, ticks: [40, 50, 70, 100] });
     expect(ejeHistorial([80, 31])).toEqual({ min: 20, ticks: [20, 50, 70, 100] });
     expect(ejeHistorial([null])).toEqual({ min: 40, ticks: [40, 50, 70, 100] });
+  });
+});
+
+describe("promedioPorSemana (ronda 4)", () => {
+  it("agrupa de lunes a domingo y recuerda el último día", () => {
+    const p = (fecha: string, v: number | null) => ({ fecha, sueno: v, recuperacion: v, actividad: null });
+    // 2026-11-09 es lunes.
+    const s = promedioPorSemana([p("2026-11-08", 40), p("2026-11-09", 60), p("2026-11-10", 81), p("2026-11-11", null)]);
+    expect(s).toEqual([
+      { fecha: "2026-11-02", hasta: "2026-11-08", sueno: 40, recuperacion: 40, actividad: null },
+      { fecha: "2026-11-09", hasta: "2026-11-11", sueno: 71, recuperacion: 71, actividad: null },
+    ]);
   });
 });

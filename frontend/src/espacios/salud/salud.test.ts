@@ -11,6 +11,7 @@ import {
   fasesPorNoche,
   filaADia,
   haceCuanto,
+  horarioHabitual,
   horarioSueno,
   nivelBateria,
   mensajeErrorSalud,
@@ -236,5 +237,15 @@ describe("historial de la app de Oura (fuente oura_app)", () => {
     expect(
       textoHistorial([dia("2025-01-31", {}, { origen: "app" }), dia("2026-11-08", {}, { origen: "ambos" }), dia("2026-11-09", {}, { origen: "anillo" })]),
     ).toBe("Historial desde 31 ene 2025 · app de Oura hasta 8 nov 2026, luego el anillo");
+  });
+});
+
+describe("horarioHabitual (ronda 4)", () => {
+  const n = (fecha: string, start: string, end = "07:00") => ({ fecha, noche: { start, end } });
+  it("mediana de dormir y despertar; null con menos de 3 noches", () => {
+    const d = [n("2026-11-01", "23:00"), n("2026-11-02", "23:30"), n("2026-11-03", "01:00", "08:00")];
+    expect(horarioHabitual(d)).toEqual({ dormir: 330, despertar: 780 }); // 23:30 → 07:00
+    expect(horarioHabitual(d.slice(0, 2))).toBeNull();
+    expect(horarioHabitual(d, "2026-11-02")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../lib/supabase", () => ({ supabase: {} }));
 
-import { compararSensaciones, fraseSensaciones, type RegistroSensacion } from "./sensaciones";
+import { compararSensaciones, diaSinAnotar, fraseSensaciones, textoProgreso, type RegistroSensacion } from "./sensaciones";
 import type { DiaSalud, Noche } from "./salud";
 
 const fecha = (i: number) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
@@ -42,5 +42,19 @@ describe("compararSensaciones", () => {
   it("ignora registros de días sin datos y respeta el orden energía/normal/cansado", () => {
     const c = compararSensaciones(dias, [registro(40, "energia"), registro(15, "cansado"), registro(14, "normal")]);
     expect(c.filas.map((f) => f.sensacion)).toEqual(["normal", "cansado"]);
+  });
+});
+
+describe("contador y ¿Y ayer? (ronda 4)", () => {
+  const r = (f: string): RegistroSensacion => ({ fecha: f, sensacion: "normal", nota: null });
+  it("cuenta los días anotados hasta 21", () => {
+    expect(textoProgreso([r(fecha(0)), r(fecha(1))])).toBe("Llevas 2 de 21 días para afinar tu recuperación.");
+    expect(textoProgreso(Array.from({ length: 22 }, (_, i) => r(fecha(i))))).toMatch(/^Llevas 22 días anotados/);
+  });
+  it("ofrece ayer solo si tiene datos y no está anotado", () => {
+    const d = [{ fecha: fecha(0) }, { fecha: fecha(1) }, { fecha: fecha(3) }];
+    expect(diaSinAnotar(d, [], fecha(1))).toBe(fecha(0));
+    expect(diaSinAnotar(d, [r(fecha(0))], fecha(1))).toBeNull();
+    expect(diaSinAnotar(d, [], fecha(3))).toBeNull(); // el 2 no tiene datos
   });
 });

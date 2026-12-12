@@ -1,8 +1,8 @@
 // Tus puntuaciones de 0 a 100 (sueño, recuperación, actividad), 2026-11-19.
 // Cálculo en puntuaciones.ts y en indicadores.ts (recuperación).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { DISPARO_TOOLTIP, fechaHumana, fechaLarga } from "./experiencia";
+import { DISPARO_TOOLTIP, fechaHumana, fechaLarga, movimientoReducido } from "./experiencia";
 import { Caja, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, EJE, fechaCorta } from "./formatoSalud";
 import { FORMULA_RECUPERACION, nocheSinSenales, recuperacion } from "./indicadores";
@@ -11,12 +11,15 @@ import {
   FORMULA_SUENO,
   ejeHistorial,
   historialPuntuaciones,
+  promedioPorSemana,
   nivelDe,
   puntuacionActividad,
   puntuacionSueno,
   type Componente,
 } from "./puntuaciones";
 import { minutosDormido, num, restarDias, type DiaSalud } from "./salud";
+import { Segmentado } from "../../components/Segmentado";
+import type { RegistroSensacion } from "./sensaciones";
 
 const colorPuntos = (p: number) => (p >= 70 ? "var(--status-good)" : p >= 50 ? AMARILLO_AVISO : "var(--status-critical)");
 const tintaPuntos = (p: number) => (p >= 70 || p < 50 ? "#fff" : "#0b0b0b");
@@ -113,6 +116,12 @@ function Anillo({ titulo, puntaje, activo, onTocar }: { titulo: string; puntaje:
   const r = 30;
   const c = 2 * Math.PI * r;
   const p = puntaje ?? 0;
+  // Ronda 4: el anillo se llena en 0.4 s al abrir y al cambiar de día.
+  const arco = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    if (puntaje === null || movimientoReducido()) return;
+    arco.current?.animate?.([{ strokeDasharray: `0 ${c}` }, { strokeDasharray: `${(c * puntaje) / 100} ${c}` }], { duration: 400, easing: "ease-out" });
+  }, [puntaje, c]);
   return (
     <button
       onClick={onTocar}
@@ -125,6 +134,7 @@ function Anillo({ titulo, puntaje, activo, onTocar }: { titulo: string; puntaje:
         <circle cx="38" cy="38" r={r} fill="none" stroke="var(--gridline)" strokeWidth="7" />
         {puntaje !== null && (
           <circle
+            ref={arco}
             cx="38"
             cy="38"
             r={r}
@@ -245,21 +255,61 @@ const SERIES = [
 ] as const;
 
 /** Las tres puntuaciones de los últimos 30 días. Tocar una serie la resalta. */
-export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
+const PERIODOS_HISTORIAL = [
+  { id: "30", etiqueta: "30 d" },
+  { id: "90", etiqueta: "90 d" },
+  { id: "365", etiqueta: "1 año" },
+];
+
+/** Tus tres puntuaciones en el tiempo. Ronda 4: 30 d · 90 d · 1 año (desde
+ * 90 días, por semana), tocar un punto ofrece abrir ese día en Hoy y los días
+ * que anotaste "Cansado" llevan un punto hueco en la recuperación. */
+export function HistorialPuntuaciones({
+  dias,
+  registros = [],
+  onAbrirDia,
+}: {
+  dias: readonly DiaSalud[];
+  registros?: readonly RegistroSensacion[];
+  onAbrirDia?: (fecha: string) => void;
+}) {
   const [resaltada, setResaltada] = useState<(typeof SERIES)[number]["clave"] | null>(null);
+  const [periodo, setPeriodo] = useState("30");
+  const [elegido, setElegido] = useState<{ fecha: string; hasta: string } | null>(null);
+  const porSemana = periodo !== "30";
   const datos = useMemo(() => {
     const ultimo = dias.at(-1)?.fecha;
     if (!ultimo) return [];
-    const desde = restarDias(ultimo, 29);
+    const desde = restarDias(ultimo, Number(periodo) - 1);
     const fechas = dias.filter((d) => d.fecha >= desde).map((d) => d.fecha);
-    return historialPuntuaciones(dias, fechas, (f) => recuperacion(dias, f)?.puntaje ?? null);
-  }, [dias]);
+    const diarios = historialPuntuaciones(dias, fechas, (f) => recuperacion(dias, f)?.puntaje ?? null);
+    return porSemana ? promedioPorSemana(diarios) : diarios.map((p) => ({ ...p, hasta: p.fecha }));
+  }, [dias, periodo, porSemana]);
+  const cansado = useMemo(() => new Set(registros.filter((r) => r.sensacion === "cansado").map((r) => r.fecha)), [registros]);
   const eje = useMemo(() => ejeHistorial(datos.flatMap((p) => [p.sueno, p.recuperacion, p.actividad])), [datos]);
+  const selector = (
+    <div className="mb-2 [&>div]:flex [&>div]:w-full [&_button]:min-h-9 [&_button]:flex-1 sm:[&>div]:inline-flex sm:[&>div]:w-auto sm:[&_button]:flex-none">
+      <Segmentado
+        opciones={PERIODOS_HISTORIAL}
+        valor={periodo}
+        onCambiar={(v) => {
+          setPeriodo(v);
+          setElegido(null);
+        }}
+      />
+    </div>
+  );
   if (datos.filter((p) => p.sueno !== null || p.recuperacion !== null || p.actividad !== null).length < 2)
-    return <Vacio>La tendencia aparece con 2 días o más con puntuación.</Vacio>;
+    return (
+      <>
+        {selector}
+        <Vacio>La tendencia aparece con 2 días o más con puntuación.</Vacio>
+      </>
+    );
   const ultimoDe = (c: (typeof SERIES)[number]["clave"]) => [...datos].reverse().find((p) => p[c] !== null)?.[c] ?? null;
   return (
     <div>
+      {selector}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Resaltar una puntuación">
         {SERIES.map((s) => {
           const activa = resaltada === s.clave;
@@ -289,7 +339,14 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
       </div>
       <div className="mt-2 h-52">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={datos} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+          <LineChart
+            data={datos}
+            margin={{ top: 4, right: 8, bottom: 0, left: -16 }}
+            onClick={(e) => {
+              const p = datos.find((d) => d.fecha === e?.activeLabel);
+              if (p && onAbrirDia) setElegido((x) => (x?.fecha === p.fecha ? null : { fecha: p.fecha, hasta: p.hasta }));
+            }}
+          >
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
             <YAxis domain={[eje.min, 100]} ticks={eje.ticks} tick={EJE} axisLine={false} tickLine={false} allowDataOverflow />
@@ -300,7 +357,7 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
                 const p = payload[0].payload as (typeof datos)[number];
                 return (
                   <Caja
-                    titulo={fechaCorta(p.fecha)}
+                    titulo={porSemana ? `Semana del ${fechaCorta(p.fecha)}` : fechaCorta(p.fecha)}
                     lineas={SERIES.map((s) => {
                       const v = p[s.clave];
                       return `${s.texto}: ${v === null ? "sin dato" : `${v} (${TEXTO_NIVEL[nivelDe(v)].toLowerCase()})`}`;
@@ -317,7 +374,20 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
                 stroke={s.color}
                 strokeWidth={resaltada === s.clave ? 3 : 2}
                 strokeOpacity={resaltada && resaltada !== s.clave ? 0.2 : 1}
-                dot={resaltada && resaltada !== s.clave ? false : { r: 3, fill: s.color, stroke: "var(--surface-1)", strokeWidth: 2 }}
+                dot={
+                  resaltada && resaltada !== s.clave
+                    ? false
+                    : (props: { cx?: number; cy?: number; payload?: { fecha: string }; index?: number }) => {
+                        const { cx, cy, payload, index } = props;
+                        if (cx == null || cy == null) return <g key={index} />;
+                        const hueco = s.clave === "recuperacion" && !porSemana && !!payload && cansado.has(payload.fecha);
+                        return hueco ? (
+                          <circle key={index} cx={cx} cy={cy} r={4.5} fill="var(--surface-1)" stroke={s.color} strokeWidth={2} />
+                        ) : (
+                          <circle key={index} cx={cx} cy={cy} r={porSemana ? 2.5 : 3} fill={s.color} stroke="var(--surface-1)" strokeWidth={2} />
+                        );
+                      }
+                }
                 connectNulls
                 isAnimationActive={false}
               />
@@ -325,8 +395,19 @@ export function HistorialPuntuaciones({ dias }: { dias: readonly DiaSalud[] }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {elegido && onAbrirDia && (
+        <button
+          onClick={() => onAbrirDia(elegido.hasta)}
+          className="mt-1 flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
+          style={{ border: "1px solid var(--marca)", color: "var(--marca)" }}
+        >
+          {porSemana ? `Ver la semana del ${fechaCorta(elegido.fecha)} en Hoy (${fechaCorta(elegido.hasta)})` : `Ver el ${fechaCorta(elegido.fecha)} en Hoy`} <span aria-hidden="true">›</span>
+        </button>
+      )}
       <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-        Línea punteada: 70, desde donde una puntuación está «bien». El número junto a cada nombre es su último valor; tócalo para resaltar esa línea.
+        Línea punteada: 70, desde donde una puntuación está «bien». Toca un punto para abrir ese día en Hoy
+        {cansado.size > 0 && !porSemana ? "; punto hueco = día que anotaste «Cansado»" : ""}
+        {porSemana ? ". Desde 90 días, cada punto es el promedio de una semana" : ""}.
       </p>
     </div>
   );

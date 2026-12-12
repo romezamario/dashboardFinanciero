@@ -252,3 +252,29 @@ export function ejeHistorial(valores: readonly (number | null)[]): { min: number
   const min = Math.max(0, Math.min(40, Math.floor((Math.min(...v, 100) - 5) / 10) * 10));
   return { min, ticks: [min, ...[50, 70, 100].filter((t) => t > min)] };
 }
+
+/** Desde 90 días el historial se dibuja por semana (ronda 4): promedio de
+ * cada puntuación de lunes a domingo; `fecha` = el lunes, `hasta` = el último
+ * día con dato de esa semana (para abrirlo en Hoy). */
+export function promedioPorSemana(puntos: readonly PuntoPuntuaciones[]): (PuntoPuntuaciones & { hasta: string })[] {
+  const lunes = (f: string) => {
+    const d = new Date(`${f}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  };
+  const grupos = new Map<string, PuntoPuntuaciones[]>();
+  for (const p of puntos) grupos.set(lunes(p.fecha), [...(grupos.get(lunes(p.fecha)) ?? []), p]);
+  const media = (v: (number | null)[]) => {
+    const n = v.filter((x): x is number => x !== null);
+    return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length) : null;
+  };
+  return [...grupos.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([fecha, ps]) => ({
+      fecha,
+      hasta: ps.at(-1)!.fecha,
+      sueno: media(ps.map((p) => p.sueno)),
+      recuperacion: media(ps.map((p) => p.recuperacion)),
+      actividad: media(ps.map((p) => p.actividad)),
+    }));
+}

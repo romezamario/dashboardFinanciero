@@ -32,6 +32,7 @@ const COLOR_MODERADO = "var(--series-1)";
 const COLOR_VIGOROSO = "var(--series-2)";
 const VISIBLES = 7;
 const duracion = (min: number) => (min < 60 ? `${min} min` : horasMin(min));
+const visiblesDe = (d: DiaEjercicio[], todos: boolean) => (todos ? d : d.slice(0, VISIBLES));
 const DIAS_SEMANA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const diaSemana = (fecha: string) => DIAS_SEMANA[new Date(`${fecha}T12:00:00Z`).getUTCDay()];
 
@@ -125,6 +126,9 @@ function FilaSesion({ s, onTipo, ocupado }: { s: SesionEtiquetada; onTipo: (s: S
   );
 }
 
+/** Un día en una línea (ronda 4): fecha, resumen y los chips del tipo. Un
+ * toque en ✓ confirma lo sugerido; el lápiz abre "Todo el día como…" y las
+ * sesiones sueltas. */
 function FilaDia({
   d,
   abierto,
@@ -146,44 +150,58 @@ function FilaDia({
     d.kcal === null ? null : `${d.kcal.toLocaleString("es-MX")} kcal`,
     descartadas ? `${descartadas} sin contar` : null,
   ].filter(Boolean);
+  const icono = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm disabled:opacity-50";
   return (
-    <li className="py-2.5" style={{ borderTop: "1px solid var(--border)" }}>
-      <button className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-0.5 text-left text-sm" onClick={onAlternar} aria-expanded={abierto}>
-        <span className="w-24 shrink-0 font-medium tabular-nums" style={{ color: "var(--text-primary)" }}>
-          {diaSemana(d.fecha)} {fechaCorta(d.fecha)}
-        </span>
-        <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
-          {resumen.join(" · ")}
-        </span>
-        <span className="ml-auto text-xs" style={{ color: "var(--marca)" }}>
-          {abierto ? "Ocultar ▴" : "Ver sesiones ▾"}
-        </span>
-      </button>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        {d.tipos.map((t) => (
-          <ChipTipo key={t.tipo} tipo={t.tipo} confirmada={!d.sesiones.some((s) => s.tipo === t.tipo && !s.confirmada)} texto={duracion(t.minutos)} />
-        ))}
-        {!d.tipos.length && <ChipTipo tipo="no_ejercicio" confirmada={!pendientes.length} />}
-      </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+    <li className="py-2" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">
+            <span className="font-medium tabular-nums" style={{ color: "var(--text-primary)" }}>
+              {diaSemana(d.fecha)} {fechaCorta(d.fecha)}
+            </span>{" "}
+            <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
+              · {resumen.join(" · ")}
+            </span>
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {d.tipos.map((t) => (
+              <ChipTipo key={t.tipo} tipo={t.tipo} confirmada={!d.sesiones.some((s) => s.tipo === t.tipo && !s.confirmada)} texto={duracion(t.minutos)} />
+            ))}
+            {!d.tipos.length && <ChipTipo tipo="no_ejercicio" confirmada={!pendientes.length} />}
+          </div>
+        </div>
         {pendientes.length > 0 && (
           <button
-            className="rounded-md px-2 py-1 sm:py-0.5"
+            className={icono}
             style={{ background: "var(--marca)", color: "white" }}
             disabled={ocupado}
             onClick={() => onConfirmar(pendientes)}
+            aria-label={`Confirmar ${pendientes.length === 1 ? "la sugerencia" : `las ${pendientes.length} sugerencias`} del ${diaSemana(d.fecha)} ${fechaCorta(d.fecha)}`}
+            title="Confirmar la sugerencia"
           >
-            Confirmar {pendientes.length === 1 ? "la sugerencia" : `las ${pendientes.length} sugerencias`}
+            ✓
           </button>
         )}
-        <SelectorTipo etiqueta="Todo el día como" onElegir={(t) => onConfirmar(d.sesiones, t)} deshabilitado={ocupado} />
+        <button
+          className={icono}
+          style={{ border: `1px solid ${abierto ? "var(--marca)" : "var(--border)"}`, color: abierto ? "var(--marca)" : "var(--text-secondary)" }}
+          onClick={onAlternar}
+          aria-expanded={abierto}
+          aria-label={`${abierto ? "Cerrar" : "Cambiar el tipo o ver las sesiones"} del ${diaSemana(d.fecha)} ${fechaCorta(d.fecha)}`}
+          title="Cambiar el tipo o ver las sesiones"
+        >
+          ✎
+        </button>
       </div>
       {abierto && (
-        <ul className="mt-2 sm:pl-4">
-          {d.sesiones.map((s) => (
-            <FilaSesion key={s.inicio} s={s} onTipo={(ses, tipo) => onConfirmar([ses], tipo)} ocupado={ocupado} />
-          ))}
-        </ul>
+        <div className="mt-2 sm:pl-4">
+          <SelectorTipo etiqueta="Todo el día como" onElegir={(t) => onConfirmar(d.sesiones, t)} deshabilitado={ocupado} />
+          <ul className="mt-1">
+            {d.sesiones.map((s) => (
+              <FilaSesion key={s.inicio} s={s} onTipo={(ses, tipo) => onConfirmar([ses], tipo)} ocupado={ocupado} />
+            ))}
+          </ul>
+        </div>
       )}
     </li>
   );
@@ -191,7 +209,16 @@ function FilaDia({
 
 /** `historia` = todos los días cargados (no solo el periodo): de ahí salen los
  * ejemplos confirmados para sugerir el tipo. */
-export function EjercicioSalud({ dias, historia = dias }: { dias: readonly DiaSalud[]; historia?: readonly DiaSalud[] }) {
+export function EjercicioSalud({
+  dias,
+  historia = dias,
+  sinMetaSemanal = false,
+}: {
+  dias: readonly DiaSalud[];
+  historia?: readonly DiaSalud[];
+  /** true con el periodo de 7 días: la meta de la OMS ya está arriba, en "Hoy" (ronda 4). */
+  sinMetaSemanal?: boolean;
+}) {
   const sesiones = useMemo(() => sesionesRecientes(dias), [dias]);
   const [todos, setTodos] = useState(false);
   const [etiquetas, setEtiquetas] = useState<EtiquetaEjercicio[]>([]);
@@ -235,7 +262,11 @@ export function EjercicioSalud({ dias, historia = dias }: { dias: readonly DiaSa
     );
   }
   const pct = Math.round((resumen.equivalentesPorSemana / META_SEMANAL_MIN) * 100);
-  const visibles = todos ? porDiaEtiquetado : porDiaEtiquetado.slice(0, VISIBLES);
+  // Confirmar todo de un toque (ronda 4): las sugerencias de los días a la vista.
+  const pendientes = visiblesDe(porDiaEtiquetado, todos).flatMap((d) => d.sesiones.filter((s) => !s.confirmada));
+  const tiposPendientes = new Set(pendientes.map((s) => s.tipo));
+  const tipoUnico = tiposPendientes.size === 1 ? [...tiposPendientes][0] : null;
+  const visibles = visiblesDe(porDiaEtiquetado, todos);
   const alternar = (fecha: string) =>
     setAbiertos((a) => {
       const n = new Set(a);
@@ -245,18 +276,20 @@ export function EjercicioSalud({ dias, historia = dias }: { dias: readonly DiaSa
     });
   return (
     <div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-2 ${sinMetaSemanal ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
         <Dato
           etiqueta="Entrenos"
           valor={String(resumen.entrenos)}
           detalle={`+ ${resumen.sesiones - resumen.entrenos} de caminata o actividad`}
         />
         <Dato etiqueta="Tiempo total" valor={duracion(resumen.minutos)} />
-        <Dato
-          etiqueta="Por semana vs. meta OMS"
-          valor={`${resumen.equivalentesPorSemana} de ${META_SEMANAL_MIN} min`}
-          detalle={pct >= 100 ? `✓ ${pct}% de la meta` : `${pct}% de la meta`}
-        />
+        {!sinMetaSemanal && (
+          <Dato
+            etiqueta="Por semana vs. meta OMS"
+            valor={`${resumen.equivalentesPorSemana} de ${META_SEMANAL_MIN} min`}
+            detalle={pct >= 100 ? `✓ ${pct}% de la meta` : `${pct}% de la meta`}
+          />
+        )}
         <Dato etiqueta="Calorías activas" valor={resumen.kcal === null ? "—" : `${resumen.kcal.toLocaleString("es-MX")} kcal`} />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -294,9 +327,21 @@ export function EjercicioSalud({ dias, historia = dias }: { dias: readonly DiaSa
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-4 text-xs" style={{ color: "var(--text-secondary)" }}>
-        Por día. Confirma o corrige el tipo: con {MINIMO_EJEMPLOS} o más confirmadas, la sugerencia sale de tus sesiones más parecidas.
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          Por día: ✓ confirma la sugerencia, ✎ la cambia. Con {MINIMO_EJEMPLOS} o más confirmadas, la sugerencia sale de tus sesiones más parecidas.
+        </p>
+        {pendientes.length > 1 && (
+          <button
+            className="min-h-9 rounded-full px-3 text-xs font-medium disabled:opacity-50"
+            style={{ background: "var(--marca)", color: "white" }}
+            disabled={guardando}
+            onClick={() => void confirmar(pendientes)}
+          >
+            Confirmar las {pendientes.length} sugerencias{tipoUnico ? ` (${tipoActividad(tipoUnico).nombre.toLowerCase()})` : ""}
+          </button>
+        )}
+      </div>
       {errorEtiquetas && (
         <p className="mt-1 text-xs" style={{ color: "var(--status-critical)" }} role="alert">
           {errorEtiquetas}

@@ -645,6 +645,23 @@ export function horarioSueno(dias: readonly DiaSalud[]): { fecha: string; rango:
   });
 }
 
+/** Minutos más tarde que tu hora habitual para marcar una noche como "tarde". */
+export const MINUTOS_NOCHE_TARDE = 45;
+
+/** Tu horario habitual (ronda 4): mediana de la hora de dormir y de despertar
+ * de las últimas 14 noches hasta `hasta` (incluida), en minutos desde las 18:00.
+ * null con menos de 3 noches. */
+export function horarioHabitual(dias: readonly DiaSalud[], hasta?: string): { dormir: number; despertar: number } | null {
+  const noches = horarioSueno(hasta ? dias.filter((d) => d.fecha <= hasta) : dias).slice(-14);
+  if (noches.length < 3) return null;
+  const mediana = (v: number[]) => {
+    const o = [...v].sort((a, b) => a - b);
+    const m = Math.floor(o.length / 2);
+    return o.length % 2 ? o[m] : Math.round((o[m - 1] + o[m]) / 2);
+  };
+  return { dormir: mediana(noches.map((n) => n.rango[0])), despertar: mediana(noches.map((n) => n.rango[1])) };
+}
+
 export function relojDesde18(minutos: number): string {
   const total = (minutos + 18 * 60) % 1440;
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;

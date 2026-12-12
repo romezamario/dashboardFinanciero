@@ -104,3 +104,27 @@ export async function borrarSensacion(fecha: string): Promise<void> {
   const { error } = await supabase.schema("salud").from("sensaciones").delete().eq("fecha", fecha);
   if (error) throw error;
 }
+
+// ------------------------------------------- contador para afinar (ronda 4)
+
+/** Días anotados que hacen falta para proponer los pesos de la recuperación
+ * con tus datos (3 semanas). */
+export const DIAS_PARA_AFINAR = 21;
+
+/** Frase bajo "¿Cómo te sientes?": cuántos días llevas para afinar. */
+export function textoProgreso(registros: readonly RegistroSensacion[]): string {
+  const n = new Set(registros.map((r) => r.fecha)).size;
+  if (n >= DIAS_PARA_AFINAR) return `Llevas ${n} días anotados: ya alcanza para afinar tu recuperación.`;
+  return `Llevas ${n} de ${DIAS_PARA_AFINAR} días para afinar tu recuperación.`;
+}
+
+/** El día anterior a `fecha` si tiene datos del anillo y no lo anotaste (para
+ * ofrecer "¿Y ayer?"); null si no aplica. */
+export function diaSinAnotar(dias: readonly DiaSalud[], registros: readonly RegistroSensacion[], fecha: string): string | null {
+  const previo = dias.filter((d) => d.fecha < fecha).at(-1)?.fecha;
+  if (!previo) return null;
+  const ayer = new Date(`${fecha}T12:00:00Z`);
+  ayer.setUTCDate(ayer.getUTCDate() - 1);
+  if (previo !== ayer.toISOString().slice(0, 10)) return null;
+  return registros.some((r) => r.fecha === previo) ? null : previo;
+}

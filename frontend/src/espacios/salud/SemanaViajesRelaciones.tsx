@@ -24,7 +24,7 @@ import type { DiaEstres } from "./indicadores";
 import { fraseRelacion, MINIMO_PARES, paresDe, relacion, RELACIONES, type DefRelacion } from "./relaciones";
 import { minutosDormido, num, relojDesde18, restarDias, type DiaSalud } from "./salud";
 import { diferencia, formato, semanaParaResumir, semanasConDatos } from "./semanal";
-import { armarReporte, frasesReporte, ORDEN_GRUPOS, type FilaReporte } from "./reporteSemanal";
+import { armarReporte, frasesReporte, ORDEN_GRUPOS, titularSemana, type FilaReporte } from "./reporteSemanal";
 import { obtenerEtiquetasEjercicio, type EtiquetaEjercicio } from "./ejercicio";
 import {
   DIAS_ANTES_VIAJE,
@@ -106,8 +106,8 @@ export function ResumenSemanal({ dias, estres, hoy }: { dias: readonly DiaSalud[
   const mejoro = r.filas.filter((f) => f.veredicto === "mejor");
   const empeoro = r.filas.filter((f) => f.veredicto === "peor");
   // Solo la frase del ejercicio (o la de "no llegaron datos"): lo demás ya está arriba.
-  const notas = frasesReporte(r).filter((f) => !/^(Mejoró|Empeoró|Una semana pareja|Todavía no hay)|noches con datos/.test(f));
-  const boton = "rounded-full px-3 py-1 text-xs font-medium disabled:opacity-40";
+  const notas = frasesReporte(r).filter((f) => !/^(Mejoró|Empeoró|Una semana pareja|Todavía no hay|No llegaron)|noches con datos/.test(f));
+  const boton = "inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-medium disabled:opacity-40";
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -132,91 +132,96 @@ export function ResumenSemanal({ dias, estres, hoy }: { dias: readonly DiaSalud[
         </span>
       </div>
 
-      {mejoro.length + empeoro.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ListaCambios titulo="Lo que mejoró" filas={mejoro} vacio="Nada mejoró de forma clara." />
-          <ListaCambios titulo="Lo que empeoró" filas={empeoro} vacio="Nada empeoró de forma clara." />
-        </div>
-      ) : (
-        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          {r.filas.some((f) => f.veredicto === "igual")
-            ? "Una semana pareja: nada cambió lo suficiente contra la anterior."
-            : "Todavía no hay dos semanas con al menos 3 días de datos para comparar."}
-        </p>
-      )}
+      <p className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+        {titularSemana(r)}
+      </p>
       {notas.map((n) => (
-        <p key={n} className="text-sm" style={{ color: "var(--text-secondary)" }}>
+        <p key={n} className="-mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>
           {n}
         </p>
       ))}
+      {mejoro.length + empeoro.length > 0 && <ListaCambios filas={[...mejoro, ...empeoro]} />}
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[30rem] text-xs" style={{ color: "var(--text-secondary)" }}>
-          <thead>
-            <tr style={{ color: "var(--text-muted)" }}>
-              <th className="py-1 text-left font-medium">Indicador</th>
-              <th className="py-1 text-right font-medium">Esta semana</th>
-              <th className="py-1 text-right font-medium">Anterior</th>
-              <th className="py-1 text-right font-medium">Cambio</th>
-              <th className="py-1 pl-3 text-left font-medium">Veredicto</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ORDEN_GRUPOS.flatMap((g) =>
-              r.filas
-                .filter((f) => f.grupo === g)
-                .map((f, k) => (
-                  <tr key={`${g}-${f.nombre}`} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td className="py-1.5">
-                      {k === 0 && <span className="mr-1 font-medium" style={{ color: "var(--text-primary)" }}>{g} ·</span>}
-                      {f.nombre}
-                    </td>
-                    <td className="py-1.5 text-right" style={{ color: "var(--text-primary)" }}>
-                      {f.actual}
-                      {f.diasActual !== null && <span style={{ color: "var(--text-muted)" }}> ({f.diasActual} d)</span>}
-                    </td>
-                    <td className="py-1.5 text-right">{f.anterior}</td>
-                    <td className="py-1.5 text-right">{f.cambio ?? "—"}</td>
-                    <td className="py-1.5 pl-3">
-                      <Etiqueta v={f.veredicto} />
-                    </td>
-                  </tr>
-                )),
-            )}
-          </tbody>
-        </table>
+      <div>
+        <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+          <span>Barras: cada día, de lunes a domingo</span>
+          <span>Esta semana</span>
+        </div>
+        {ORDEN_GRUPOS.map((g) => {
+          const filas = r.filas.filter((f) => f.grupo === g && (f.actual !== "—" || f.anterior !== "—"));
+          if (!filas.length) return null;
+          return (
+            <div key={g} className="mt-3">
+              <h4 className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
+                {g}
+              </h4>
+              <ul>
+                {filas.map((f) => (
+                  <li key={f.nombre} className="flex items-center gap-3 py-1.5 text-sm" style={{ borderTop: "1px solid var(--border)" }}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block" style={{ color: "var(--text-secondary)" }}>
+                        {f.nombre.replace(/ \((min|ms|lpm|0–100|OMS)\)$/, "").replace(/ por día$/, "")}
+                      </span>
+                      <span className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                        antes {f.anterior}
+                      </span>
+                    </span>
+                    {f.serie.length > 0 && <MiniBarras serie={f.serie} />}
+                    <span className="w-28 shrink-0 text-right">
+                      <span className="block font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>
+                        {f.actual}
+                      </span>
+                      <span className="block">
+                        {f.veredicto === "sin-dato" ? (
+                          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            {f.diasActual !== null && f.diasActual < 3 ? `solo ${f.diasActual} d` : "sin comparar"}
+                          </span>
+                        ) : (
+                          <Etiqueta v={f.veredicto} />
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </div>
-      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-        Promedios por día de lunes a domingo; una métrica se compara con al menos 3 días en cada semana. "Igual" = cambió menos de
-        15 min de sueño, 3 ms de HRV, 2 lpm, 5 puntos de recuperación, 5 puntos de % de estrés, 1,000 pasos o 50 kcal. El ejercicio es
-        la suma de la semana (igual si cambió menos de 20 min o 1 sesión); para los 150 min de la OMS un minuto vigoroso cuenta doble.
-        La hora de dormir no se califica, solo se muestra cuánto se movió.
-      </p>
     </div>
   );
 }
 
-function ListaCambios({ titulo, filas, vacio }: { titulo: string; filas: FilaReporte[]; vacio: string }) {
+/** 7 barritas, de lunes a domingo: la forma de la semana de un indicador. */
+function MiniBarras({ serie }: { serie: (number | null)[] }) {
+  const con = serie.filter((v): v is number => v !== null);
+  const min = Math.min(...con);
+  const max = Math.max(...con);
+  const alto = (v: number) => (max === min ? 60 : 25 + ((v - min) / (max - min)) * 75);
   return (
-    <div className="rounded-lg p-3" style={{ border: "1px solid var(--border)" }}>
-      <h4 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-        {titulo}
-      </h4>
-      {filas.length ? (
-        <ul className="mt-2 space-y-1 text-sm" style={{ color: "var(--text-primary)" }}>
-          {filas.map((f) => (
-            <li key={`${f.grupo}-${f.nombre}`}>
-              <Etiqueta v={f.veredicto} /> {f.nombre.replace(/ \(.*\)$/, "")}: {f.anterior} → {f.actual}{" "}
-              {f.cambio && <span style={{ color: "var(--text-muted)" }}>({f.cambio})</span>}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
-          {vacio}
-        </p>
-      )}
-    </div>
+    <span className="flex h-7 shrink-0 items-end gap-[3px]" aria-hidden="true">
+      {serie.map((v, i) => (
+        <span
+          key={i}
+          className="w-[5px] rounded-sm"
+          style={{ height: v === null ? 3 : `${alto(v)}%`, background: v === null ? "var(--gridline)" : "var(--series-1)" }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Lo que mejoró y empeoró, en una sola tarjeta (ronda 4). */
+function ListaCambios({ filas }: { filas: FilaReporte[] }) {
+  return (
+    <ul className="space-y-1 rounded-lg p-3 text-sm" style={{ border: "1px solid var(--border)", color: "var(--text-primary)" }}>
+      {filas.map((f) => (
+        <li key={`${f.grupo}-${f.nombre}`}>
+          <Etiqueta v={f.veredicto} /> {f.nombre.replace(/ \(.*\)$/, "")}: {f.anterior} → {f.actual}{" "}
+          {f.cambio && <span style={{ color: "var(--text-muted)" }}>({f.cambio})</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -304,6 +309,9 @@ function GraficaRelacion({ def, dias, estres, excluir }: { def: DefRelacion; dia
 export function RelacionesSalud({ dias, estres, diasViaje }: { dias: readonly DiaSalud[]; estres: readonly DiaEstres[]; diasViaje: ReadonlySet<string> }) {
   const [sinViajes, setSinViajes] = useState(false);
   const excluir = useMemo(() => (sinViajes ? diasViaje : new Set<string>()), [sinViajes, diasViaje]);
+  // Ronda 4: solo se dibujan las relaciones con datos suficientes; las demás, en una línea.
+  const conDatos = useMemo(() => RELACIONES.filter((def) => paresDe(def.clave, dias, estres, excluir).length >= MINIMO_PARES), [dias, estres, excluir]);
+  const faltan = RELACIONES.filter((def) => !conDatos.includes(def));
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -318,7 +326,7 @@ export function RelacionesSalud({ dias, estres, diasViaje }: { dias: readonly Di
         )}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {RELACIONES.map((def) => (
+        {conDatos.map((def) => (
           <section key={def.clave} className="tarjeta rounded-lg p-4">
             <h3 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
               {def.titulo}
@@ -329,6 +337,14 @@ export function RelacionesSalud({ dias, estres, diasViaje }: { dias: readonly Di
           </section>
         ))}
       </div>
+      {faltan.length > 0 && (
+        <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+          <span className="font-medium" style={{ color: "var(--text-secondary)" }}>
+            Faltan datos para:
+          </span>{" "}
+          {faltan.map((d) => d.titulo.charAt(0).toLowerCase() + d.titulo.slice(1)).join(" · ")} (hacen falta {MINIMO_PARES} días con ambos datos).
+        </p>
+      )}
     </div>
   );
 }

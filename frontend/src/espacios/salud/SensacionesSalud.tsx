@@ -1,7 +1,7 @@
 // "¿Cómo te sientes?" en Hoy y su comparación en Relaciones (ronda 3 de UX/UI,
 // 2026-12-08, Mario: "Aplica todas"). Lógica en sensaciones.ts.
 import { useMemo, useState } from "react";
-import { compararSensaciones, fraseSensaciones, SENSACIONES, type RegistroSensacion, type Sensacion } from "./sensaciones";
+import { compararSensaciones, fraseSensaciones, SENSACIONES, textoProgreso, type RegistroSensacion, type Sensacion } from "./sensaciones";
 import type { DiaSalud } from "./salud";
 import { fechaHumana } from "./experiencia";
 
@@ -12,10 +12,16 @@ export function ComoTeSientes({
   registro,
   onGuardar,
   onBorrar,
+  registros = [],
+  ayer = null,
 }: {
   fecha: string;
   hoy: string;
   registro: RegistroSensacion | undefined;
+  /** Todos tus días anotados: para el contador "Llevas N de 21" (ronda 4). */
+  registros?: readonly RegistroSensacion[];
+  /** Día anterior sin anotar, para ofrecer "¿Y ayer?" (ronda 4). */
+  ayer?: string | null;
   onGuardar: (r: RegistroSensacion) => Promise<void>;
   onBorrar: (fecha: string) => Promise<void>;
 }) {
@@ -102,6 +108,37 @@ export function ComoTeSientes({
           </button>
         </form>
       )}
+      {ayer && (
+        <div className="mt-2 flex items-center justify-center gap-1 text-xs" style={{ color: "var(--text-muted)" }}>
+          <span>¿Y ayer?</span>
+          {SENSACIONES.map((s) => (
+            <button
+              key={s.id}
+              disabled={guardando}
+              onClick={async () => {
+                setGuardando(true);
+                setError(null);
+                try {
+                  await onGuardar({ fecha: ayer, sensacion: s.id, nota: null });
+                } catch {
+                  setError("No se pudo guardar. Revisa tu conexión e inténtalo otra vez.");
+                } finally {
+                  setGuardando(false);
+                }
+              }}
+              aria-label={`Ayer: ${s.etiqueta}`}
+              title={s.etiqueta}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-sm disabled:opacity-60"
+              style={{ border: "1px solid var(--border)" }}
+            >
+              <span aria-hidden="true">{s.emoji}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-center text-xs" style={{ color: "var(--text-muted)" }}>
+        {textoProgreso(registros)}
+      </p>
       {error && (
         <p className="mt-2 text-center text-xs" style={{ color: "var(--status-critical)" }}>
           {error}
