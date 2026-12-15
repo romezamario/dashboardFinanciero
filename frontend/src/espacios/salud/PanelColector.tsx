@@ -4,8 +4,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Leyenda, Panel, TarjetaBateria, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, fechaCorta } from "./formatoSalud";
-import { haceCuanto, mensajeErrorSalud, type DiaSalud, type LecturaBateria } from "./salud";
+import { DIAS_LECTURAS_BATERIA, haceCuanto, mensajeErrorSalud, type DiaSalud, type LecturaBateria } from "./salud";
 import { VERSION_COLECTOR_ESPERADA } from "./colector";
+import { CICLOS_PROMEDIO, textoDias, textoDuracion, type DuracionBateria } from "./bateria";
 import {
   DIAS_CORRIDAS,
   DIAS_DATOS,
@@ -139,7 +140,57 @@ function Rejilla<C extends string>({
   );
 }
 
-export function PanelColector({ dias, bateria, hoy }: { dias: DiaSalud[]; bateria: LecturaBateria | null | undefined; hoy: string }) {
+/** "Última carga" (Mario, 2026-12-15): cuándo salió de la base, cuánto ha bajado
+ * desde entonces y cuánto dura una carga a ese ritmo. Cálculo en bateria.ts. */
+export function UltimaCarga({ duracion, ahora = new Date() }: { duracion: DuracionBateria | null; ahora?: Date }) {
+  if (!duracion) return null;
+  const { ultima } = duracion;
+  if (!ultima) {
+    return (
+      <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+        Última carga: aún no veo ninguna en las lecturas de los últimos {DIAS_LECTURAS_BATERIA} días.
+      </p>
+    );
+  }
+  const desde = textoDuracion(Math.max(0, (ahora.getTime() - new Date(ultima.fin).getTime()) / 3_600_000));
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <Dato
+        titulo="Última carga"
+        valor={duracion.cargandoAhora ? "En la base ahora ⚡" : `Hace ${desde}`}
+        detalle={`${fechaHora(ultima.fin)} · llegó a ${ultima.pctFin}%`}
+      />
+      <Dato
+        titulo="Desde entonces"
+        valor={
+          duracion.cargandoAhora
+            ? "La cuenta empieza al quitarlo"
+            : duracion.porDia !== null
+              ? `Bajó ${duracion.bajo} puntos · ~${Math.round(duracion.porDia)}% por día`
+              : `Bajó ${duracion.bajo ?? 0} puntos`
+        }
+        detalle={
+          duracion.cargandoAhora
+            ? null
+            : duracion.diasRestantes !== null && duracion.diasPorCarga !== null
+              ? `A este ritmo le quedan ${textoDias(duracion.diasRestantes)}; una carga completa dura ${textoDias(duracion.diasPorCarga)}`
+              : "Aún muy pronto para calcular el ritmo"
+        }
+      />
+      <Dato
+        titulo="Tus cargas anteriores"
+        valor={duracion.promedioDiasCiclo !== null ? `Duraron ${textoDias(duracion.promedioDiasCiclo)} en promedio` : "Aún sin una carga completa"}
+        detalle={
+          duracion.promedioDiasCiclo !== null
+            ? `De una carga a la siguiente, últimas ${Math.min(CICLOS_PROMEDIO, duracion.ciclos.length)}`
+            : "Se calcula cuando lo cargues otra vez"
+        }
+      />
+    </div>
+  );
+}
+
+export function PanelColector({ dias, bateria, duracionBateria, hoy }: { dias: DiaSalud[]; bateria: LecturaBateria | null | undefined; duracionBateria: DuracionBateria | null; hoy: string }) {
   const [lectura, setLectura] = useState<LecturaCorridas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
@@ -212,6 +263,9 @@ export function PanelColector({ dias, bateria, hoy }: { dias: DiaSalud[]; bateri
         </p>
         <div className="mt-3">
           <TarjetaBateria ultima={bateria} />
+        </div>
+        <div className="mt-3">
+          <UltimaCarga duracion={duracionBateria} />
         </div>
       </Panel>
 

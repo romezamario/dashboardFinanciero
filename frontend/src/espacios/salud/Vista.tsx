@@ -3,7 +3,7 @@ import {
   mensajeErrorSalud,
   obtenerDiaCompleto,
   obtenerDiasSalud,
-  obtenerBateria,
+  obtenerLecturasBateria,
   obtenerUltimaSubida,
   segmentosHipnograma,
   serieNoche,
@@ -12,6 +12,7 @@ import {
   type DiaSalud,
   type LecturaBateria,
 } from "./salud";
+import { duracionBateria } from "./bateria";
 import { BarraInferior, Entrada, EstadoSubida, GruposEscritorio, JalarParaActualizar, MarcoSalud, MenuMas, PildoraBateria, SelectorDia, Siluetas, SubPestanas } from "./AppMovil";
 import { ActividadHoy, ParaHoy, ResumenNoche, SemanaNoches, TarjetaTendencia, VsNormal } from "./HoySalud";
 import { ComoTeSientes, ComparativaSensaciones } from "./SensacionesSalud";
@@ -106,7 +107,9 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
   const [diaHoy, setDiaHoy] = useState<string | null>(null);
   const [noche, setNoche] = useState<string | null>(null);
   // undefined = cargando, null = nunca se ha leído.
-  const [bateria, setBateria] = useState<LecturaBateria | null | undefined>(undefined);
+  const [lecturasBateria, setLecturasBateria] = useState<LecturaBateria[] | null | undefined>(undefined);
+  const bateria = lecturasBateria === undefined ? undefined : (lecturasBateria?.at(-1) ?? null);
+  const duracion = useMemo(() => (lecturasBateria?.length ? duracionBateria(lecturasBateria) : null), [lecturasBateria]);
   // Noches viejas llegan sin hipnograma ni FC (vista ligera): se piden al abrirlas.
   const [completas, setCompletas] = useState<Record<string, DiaSalud | null>>({});
   const [pestana, setPestana] = useState<Pestana>(pestanaGuardada);
@@ -135,9 +138,9 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
 
   useEffect(() => {
     let vigente = true;
-    obtenerBateria()
-      .then((b) => vigente && setBateria(b))
-      .catch(() => vigente && setBateria(null));
+    obtenerLecturasBateria()
+      .then((b) => vigente && setLecturasBateria(b))
+      .catch(() => vigente && setLecturasBateria(null));
     // Las metas (ronda 5) se fijan antes de los días: todo lo que se calcula con
     // ellos ya las usa. Sin la migración, quedan las de siempre.
     Promise.all([obtenerDiasSalud(), obtenerUltimaSubida(), obtenerMetas().catch(() => null)])
@@ -317,7 +320,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
     <MarcoSalud
       onIrAInicio={onIrAInicio}
       tituloCompacto={tituloCompacto}
-      derecha={<PildoraBateria ultima={bateria} onTocar={irAColector} />}
+      derecha={<PildoraBateria ultima={bateria} duracion={duracion} onTocar={irAColector} />}
       subtitulo={
         // También en teléfonos (auditoría A4): es la única pista de que la
         // laptop dejó de subir. Punto verde < 2 h, amarillo < 6 h, rojo después.
@@ -480,7 +483,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
               </>
             )}
 
-            {pestana === "colector" && <PanelColector dias={dias} bateria={bateria} hoy={hoy} />}
+            {pestana === "colector" && <PanelColector dias={dias} bateria={bateria} duracionBateria={duracion} hoy={hoy} />}
 
             {pestana === "viajes" && (
               <Panel titulo="Vista de viaje" nota="Marca tus viajes para ver cómo te afectan el cambio de horario y el viaje: antes, durante y al regresar.">

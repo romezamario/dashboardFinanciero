@@ -363,6 +363,13 @@ break it while in progress); `LineaLogros` under the rings and in Semana (`logro
 local, with no night for today, Hoy says "Tu noche aún no llega" + next reading (~60 min after the last good one) or that the laptop hasn't read
 for X h, with "Ver la noche anterior". UI in `AnotacionesSalud.tsx`; tests in `ronda5.test.ts`. Checked in Playwright with mocked Supabase
 (iPhone 13 dark, 1280 light; no overflow, no console errors; saving goals sends the upsert) and the RLS suite locally.
+**Last ring charge (2026-12-15, Mario: "un indicador de cuándo fue la última vez que cargué el anillo para saber cuánto está durando la batería")**:
+`obtenerLecturasBateria` (salud.ts) reads the last `DIAS_LECTURAS_BATERIA` = 40 days of laptop battery readings (replaced `obtenerBateria`; the
+pill/card use the last one). `bateria.ts` (tested, `bateria.test.ts`): a charge = consecutive readings with `cargando` or a rise ≥ `SUBIDA_CARGA` = 5
+points; it ends at its fullest reading (a still-full reading ≤ 3 h after leaving the base extends it). Since then: points dropped, %/day (≥ 6 h and
+≥ 3 points), days left and days per full charge at that pace; past cycles (charge end → next charge start, ≥ 12 h) averaged over the last 5. UI:
+`UltimaCarga` (PanelColector.tsx, under the battery card) and "· 3 d" in `PildoraBateria`. No collector change. Checked in Playwright with mocked
+Supabase (390 light).
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
 like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { estadoSubida, fechaHumana, fechaVecina, movimientoReducido, useDeslizar, type NivelSubida } from "./experiencia";
 import { nivelBateria, haceCuanto, type LecturaBateria } from "./salud";
 import { AMARILLO_AVISO } from "./formatoSalud";
+import { textoDuracion, type DuracionBateria } from "./bateria";
 import { BotonTema } from "../../components/BotonTema";
 import { supabase } from "../../lib/supabase";
 import { Segmentado } from "../../components/Segmentado";
@@ -286,9 +287,13 @@ export function MenuMas({ onCambiar, children }: { onCambiar: (p: Pestana) => vo
 const COLOR_PILA = { ok: "var(--status-good)", baja: AMARILLO_AVISO, critica: "var(--status-critical)" } as const;
 
 /** Píldora con la batería del anillo; baja o crítica lo dice con texto. */
-export function PildoraBateria({ ultima, onTocar }: { ultima: LecturaBateria | null | undefined; onTocar?: () => void }) {
+export function PildoraBateria({ ultima, duracion, onTocar }: { ultima: LecturaBateria | null | undefined; duracion?: DuracionBateria | null; onTocar?: () => void }) {
   if (!ultima) return null;
   const nivel = nivelBateria(ultima.pct);
+  // Tiempo desde la última carga (2026-12-15): "· 2 d" junto al %.
+  // Hasta la lectura más reciente (la laptop lee cada hora).
+  const horasCarga = duracion?.ultima && !duracion.cargandoAhora ? duracion.horasDesdeCarga : null;
+  const corto = horasCarga === null ? null : horasCarga >= 24 ? `${Math.floor(horasCarga / 24)} d` : `${Math.round(horasCarga)} h`;
   return (
     <button
       onClick={onTocar}
@@ -298,8 +303,8 @@ export function PildoraBateria({ ultima, onTocar }: { ultima: LecturaBateria | n
         background: nivel === "ok" ? "var(--surface-1)" : `color-mix(in srgb, ${COLOR_PILA[nivel]} 18%, var(--surface-1))`,
         color: "var(--text-primary)",
       }}
-      title={`Batería del anillo: ${ultima.pct}%${ultima.cargando ? ", cargando" : ""}, leída ${haceCuanto(ultima.en)}`}
-      aria-label={`Batería del anillo ${ultima.pct}%${nivel !== "ok" ? ", baja" : ""}`}
+      title={`Batería del anillo: ${ultima.pct}%${ultima.cargando ? ", cargando" : ""}, leída ${haceCuanto(ultima.en)}${horasCarga !== null ? `; última carga hace ${textoDuracion(horasCarga)}` : ""}`}
+      aria-label={`Batería del anillo ${ultima.pct}%${nivel !== "ok" ? ", baja" : ""}${horasCarga !== null ? `, cargado hace ${textoDuracion(horasCarga)}` : ""}`}
     >
       <svg width="20" height="11" viewBox="0 0 20 11" aria-hidden="true">
         <rect x="0.75" y="0.75" width="16" height="9.5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.7" />
@@ -307,6 +312,7 @@ export function PildoraBateria({ ultima, onTocar }: { ultima: LecturaBateria | n
         <rect x="2.5" y="2.5" width={Math.max(1, (12.5 * Math.max(0, Math.min(100, ultima.pct))) / 100)} height="6" rx="1.2" fill={COLOR_PILA[nivel]} />
       </svg>
       {ultima.pct}%{ultima.cargando ? " ⚡" : ""}
+      {corto && <span style={{ color: "var(--text-secondary)" }}>· {corto}</span>}
       {nivel !== "ok" && <span>{nivel === "critica" ? "· cárgalo ya" : "· baja"}</span>}
     </button>
   );

@@ -329,20 +329,28 @@ export interface LecturaBateria {
   cargando: boolean | null;
 }
 
-/** La última lectura de batería de la laptop (la tarjeta solo muestra esa;
- * antes se bajaban 48 h para una gráfica que ya no existe). null = ninguna. */
-export async function obtenerBateria(): Promise<LecturaBateria | null> {
+/** Días de lecturas de batería que se bajan: alcanzan para la última carga y
+ * los ciclos anteriores (cada hora ≈ 24 filas/día, bajo el tope de 1,000). */
+export const DIAS_LECTURAS_BATERIA = 40;
+
+/** Lecturas de batería de la laptop de los últimos `DIAS_LECTURAS_BATERIA` días,
+ * de la más vieja a la más reciente (la tarjeta y la píldora usan la última;
+ * "Última carga" usa todas, bateria.ts). [] = ninguna. */
+export async function obtenerLecturasBateria(ahora = new Date()): Promise<LecturaBateria[]> {
+  const desde = new Date(ahora.getTime() - DIAS_LECTURAS_BATERIA * 86_400_000).toISOString();
   const { data, error } = await supabase
     .schema("salud")
     .from("oura_sincronizaciones")
     .select("bateria_pct, bateria_leida_en, cargando")
     .eq("origen", "laptop")
     .not("bateria_pct", "is", null)
+    .gte("bateria_leida_en", desde)
     .order("bateria_leida_en", { ascending: false })
-    .limit(1);
+    .limit(1000);
   if (error) throw error;
-  const f = data?.[0] as { bateria_pct: number; bateria_leida_en: string; cargando: boolean | null } | undefined;
-  return f ? { pct: f.bateria_pct, en: f.bateria_leida_en, cargando: f.cargando } : null;
+  return ((data ?? []) as { bateria_pct: number; bateria_leida_en: string; cargando: boolean | null }[])
+    .map((f) => ({ pct: f.bateria_pct, en: f.bateria_leida_en, cargando: f.cargando }))
+    .reverse();
 }
 
 export type NivelBateria = "ok" | "baja" | "critica";
