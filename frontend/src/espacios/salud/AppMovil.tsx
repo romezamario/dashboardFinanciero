@@ -243,7 +243,7 @@ const DESCRIPCION_MAS: Partial<Record<Pestana, string>> = {
 };
 
 /** "Más" como lista de iOS: sus vistas y el tema. */
-export function MenuMas({ onCambiar }: { onCambiar: (p: Pestana) => void }) {
+export function MenuMas({ onCambiar, children }: { onCambiar: (p: Pestana) => void; children?: ReactNode }) {
   const grupo = GRUPOS.find((g) => g.id === "mas")!;
   return (
     <div className="space-y-4">
@@ -268,6 +268,8 @@ export function MenuMas({ onCambiar }: { onCambiar: (p: Pestana) => void }) {
             </li>
           ))}
       </ul>
+      {/* Tus metas (ronda 5). */}
+      {children}
       <div className="tarjeta flex items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:rounded-lg">
         <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Apariencia

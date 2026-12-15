@@ -347,6 +347,22 @@ median of 14 nights, needs `historia`) and paints nights ≥ `MINUTOS_NOCHE_TARD
 light); Panel notes 13 px on phones, 11 px texts → 12, period/sub-tab buttons 44 px tall on phones, "i" buttons 28 px. (10) `Entrada` (AppMovil.tsx)
 fades/slides each view in 0.2 s on tab change and the rings fill in 0.4 s (Web Animations API), both skipped when `movimientoReducido()` (experiencia.ts).
 Checked in Playwright with mocked Supabase (iPhone 13 dark/light, 1280; no overflow, no console errors).
+**Salud UX/UI pass 5 (2026-12-14, Mario approved all 5 proposals: "aplica todas")**: migration `20261215030000_etiquetas_consejos_metas.sql`
+(3 tables, RLS own rows, in `aislamiento_salud.sql`). (1) Day tags: `EtiquetasDelDia` chips under "¿Cómo te sientes?" (`etiquetas.ts`:
+alcohol, cena_tarde, cafe_tarde, enfermo, entreno_fuerte, estres_trabajo → `salud.etiquetas_dia (fecha, etiquetas text[])`, empty = row deleted);
+Relaciones "Lo que anotas vs. tu noche siguiente" (`efectosEtiquetas`: the night ENDING D+1 of tagged days vs. untagged days of the last 90,
+≥ `MINIMO_DIAS_ETIQUETA` = 3 tagged / 5 untagged; "casi igual" under `UMBRAL_EFECTO`). (2) "¿Te sirvió?" (`TeSirvio`, ParaHoy's new `pie` prop) →
+`salud.consejos_respuesta (fecha, tono, texto shown, sirvio)`; Relaciones "¿Para hoy te sirvió?" (`resumirRespuestas`, respuestasConsejo.ts) flags a
+tono with ≥ 3 answers and < 50 % yes. (3) Goals: `salud.metas (sueno_min 300–720, pasos 1000–40000)`, edited in "Tus metas" (Más). `metas.ts` keeps the
+goals IN USE in a module variable (`metas()` / `fijarMetas`, set by Vista before `setDias`; changing them re-sets `dias` to a new array so every memo
+recomputes): sleep score "Duración", recovery "Balance de sueño", vs. tu normal / ActividadHoy pasos, Para hoy (short night = goal − 1 h,
+`nocheCortaMin`), the phases chart line and `formulaSueno/Actividad/Recuperacion()` (were the `FORMULA_*` constants). `META_SUENO_MIN`/`META_PASOS`
+are only the defaults. The sleep DEBT still comes from oura.exe vs 8 h. (4) Records/streaks (`logros.ts`): best HRV / lowest RHR in 90 days (≥ 30
+nights), best sleep score in 30 (≥ 14), most steps in 30 (only if ≥ goal), streaks ≥ 3 of nights ≥ goal − 1 h and days ≥ step goal (today doesn't
+break it while in progress); `LineaLogros` under the rings and in Semana (`logrosDeSemana`). (5) `nocheEnCamino` (experiencia.ts): between 4 and 14 h
+local, with no night for today, Hoy says "Tu noche aún no llega" + next reading (~60 min after the last good one) or that the laptop hasn't read
+for X h, with "Ver la noche anterior". UI in `AnotacionesSalud.tsx`; tests in `ronda5.test.ts`. Checked in Playwright with mocked Supabase
+(iPhone 13 dark, 1280 light; no overflow, no console errors; saving goals sends the upsert) and the RLS suite locally.
 **Salud as its own home-screen app (2026-11-29, Mario: "agregarlo directamente para la sección de salud como aplicación de inicio",
 like Viajes at /viajes/)**: `vite.config.ts`'s `appPersonal` writes `dist/salud/index.html` (a copy of index.html with the Salud manifest, icon, title) — **Safari reads the manifest from the HTML at load; swapping the link with JS later left the app with start_url `/`, so it opened Inicio** (Mario 2026-11-29). The login screen there says "Salud". `main.tsx` calls `prepararAppDeEspacio`
 (`lib/appInstalada.ts`, tested; `APPS_DE_ESPACIO`) which, on that path, starts with `#salud` when there is no hash and swaps the

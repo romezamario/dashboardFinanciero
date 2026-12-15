@@ -26,6 +26,8 @@ import { minutosDormido, num, relojDesde18, restarDias, type DiaSalud } from "./
 import { diferencia, formato, semanaParaResumir, semanasConDatos } from "./semanal";
 import { armarReporte, frasesReporte, ORDEN_GRUPOS, titularSemana, type FilaReporte } from "./reporteSemanal";
 import { obtenerEtiquetasEjercicio, type EtiquetaEjercicio } from "./ejercicio";
+import { logrosDeSemana } from "./logros";
+import { LineaLogros } from "./AnotacionesSalud";
 import {
   DIAS_ANTES_VIAJE,
   DIAS_REGRESO,
@@ -100,6 +102,8 @@ export function ResumenSemanal({ dias, estres, hoy }: { dias: readonly DiaSalud[
     };
   }, []);
   const r = useMemo(() => armarReporte(dias, estres, etiquetas, lunes), [dias, estres, etiquetas, lunes]);
+  // Récords y rachas de esa semana (ronda 5).
+  const logros = useMemo(() => logrosDeSemana(dias, lunes, hoy), [dias, lunes, hoy]);
   const i = semanas.indexOf(lunes);
   const esDomingo = new Date(`${hoy}T00:00:00Z`).getUTCDay() === 0;
   const enCurso = r.domingo >= hoy;
@@ -140,6 +144,7 @@ export function ResumenSemanal({ dias, estres, hoy }: { dias: readonly DiaSalud[
           {n}
         </p>
       ))}
+      <LineaLogros logros={logros} className="-mt-1 [&>li]:justify-start [&>li]:text-left" />
       {mejoro.length + empeoro.length > 0 && <ListaCambios filas={[...mejoro, ...empeoro]} />}
 
       <div>

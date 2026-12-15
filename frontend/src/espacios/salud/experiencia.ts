@@ -134,3 +134,47 @@ export function posicionHora18(hhmm?: string | null): number | null {
 export function movimientoReducido(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
+
+// ----------------------------------- mañanas sin la noche subida (ronda 5)
+
+/** Horas locales en que se espera que la noche ya debería estar (de 4 a 14 h);
+ * fuera de ellas no se avisa. */
+export const HORAS_ESPERA_NOCHE = [4, 14] as const;
+/** El colector lee el anillo cada hora. */
+const MINUTOS_ENTRE_LECTURAS = 60;
+
+export interface NocheEnCamino {
+  /** Texto del aviso ("Tu noche aún no llega…"). */
+  texto: string;
+  /** Última fecha con noche (para mostrarla atenuada), o null. */
+  anterior: string | null;
+}
+
+/** Si hoy ya debería estar la noche y no ha llegado: qué decir y qué mostrar.
+ * `ultimaSubida` = última lectura buena del colector (ISO) o null; `ahoraMs` y
+ * `horaLocal` vienen del navegador. null = no hay que avisar. */
+export function nocheEnCamino(
+  dias: readonly { fecha: string; noche?: unknown }[],
+  hoy: string,
+  ultimaSubida: string | null,
+  ahoraMs: number,
+  horaLocal: number,
+): NocheEnCamino | null {
+  if (horaLocal < HORAS_ESPERA_NOCHE[0] || horaLocal >= HORAS_ESPERA_NOCHE[1]) return null;
+  if (dias.some((d) => d.fecha === hoy && d.noche)) return null;
+  const anterior = [...dias].reverse().find((d) => d.noche && d.fecha < hoy)?.fecha ?? null;
+  const ultima = ultimaSubida ? new Date(ultimaSubida).getTime() : NaN;
+  let cuando: string;
+  if (Number.isNaN(ultima)) cuando = "Llega con la próxima lectura de la laptop.";
+  else {
+    const desde = Math.round((ahoraMs - ultima) / 60000);
+    if (desde >= HORAS_SUBIDA_AL_DIA * 60) {
+      const h = Math.floor(desde / 60);
+      cuando = `La laptop no ha leído el anillo desde hace ${h} h: revisa que esté prendida y cerca del anillo.`;
+    } else {
+      const falta = MINUTOS_ENTRE_LECTURAS - desde;
+      cuando = falta <= 5 ? "La próxima lectura es en cualquier momento." : `La próxima lectura es en ~${falta} min.`;
+    }
+  }
+  return { texto: `Tu noche aún no llega. ${cuando}`, anterior };
+}

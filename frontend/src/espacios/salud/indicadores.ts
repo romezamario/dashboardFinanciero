@@ -12,7 +12,8 @@ import {
   type PeriodoSueno,
   type VentanaEstres,
 } from "./salud";
-import { META_SUENO_MIN, puntuacionSueno } from "./puntuaciones";
+import { puntuacionSueno } from "./puntuaciones";
+import { metas, textoHorasMeta } from "./metas";
 
 // ------------------------------------------------ noches sin datos
 
@@ -151,12 +152,12 @@ const medianaDe = (v: readonly number[]) => {
 };
 
 /** Para el panel "¿Cómo se calcula?". */
-export const FORMULA_RECUPERACION: readonly { nombre: string; peso: number; regla: string }[] = [
+export const formulaRecuperacion = (): readonly { nombre: string; peso: number; regla: string }[] => [
   { nombre: "HRV", peso: 25, regla: "Vs. TU promedio de los 30 días anteriores: igual = 75, una desviación arriba = 100, una abajo = 50, tres abajo = 0." },
   { nombre: "FC en reposo", peso: 20, regla: "Igual que la HRV, pero al revés: más baja que tu normal suma." },
   { nombre: "Sueño de anoche", peso: 15, regla: "Tu puntuación de sueño de esa noche." },
   { nombre: "Temperatura", peso: 12, regla: "Cualquier desviación de tu normal (arriba o abajo) resta, como la HRV." },
-  { nombre: "Balance de sueño", peso: 12, regla: "Promedio dormido en las últimas 7 noches: 8 h = 100, cada hora que falta resta 25." },
+  { nombre: "Balance de sueño", peso: 12, regla: `Promedio dormido en las últimas 7 noches: tu meta (${textoHorasMeta(metas().suenoMin)}) = 100, cada hora que falta resta 25.` },
   { nombre: "Respiración", peso: 8, regla: "Solo resta si respiras más rápido que tu normal (señal temprana de enfermedad)." },
   { nombre: "Actividad de ayer", peso: 8, regla: "Calorías activas de ayer vs. tu mediana de 14 días: hasta 1.3 veces no resta; el doble = 51." },
 ];
@@ -167,7 +168,7 @@ const puntosDeZ = (z: number) => Math.round(Math.min(100, Math.max(0, 75 + 25 * 
 /** Semáforo de recuperación de la noche más reciente (o de `fecha`): cada señal
  * contra TU promedio de los 30 días anteriores (≥ 3 noches), más la puntuación
  * de sueño de esa noche, el balance de 7 noches y la actividad de ayer
- * (2026-11-19, FORMULA_RECUPERACION). Cálculo propio, no el "Readiness" de Oura. */
+ * (2026-11-19, formulaRecuperacion). Cálculo propio, no el "Readiness" de Oura. */
 export function recuperacion(dias: readonly DiaSalud[], fecha?: string): Recuperacion | null {
   const conNoche = dias.filter((d) => d.noche);
   const hoy = fecha ? conNoche.find((d) => d.fecha === fecha) : conNoche.at(-1);
@@ -199,8 +200,8 @@ export function recuperacion(dias: readonly DiaSalud[], fecha?: string): Recuper
       clave: "balance",
       nombre: "Balance de sueño",
       peso: PESO_BALANCE,
-      // 8 h = 100; cada hora que falta en promedio resta 25 (7 h = 75, 6 h = 50).
-      puntos: Math.round(Math.min(100, Math.max(0, 100 - (Math.max(0, META_SUENO_MIN - media) / 60) * 25))),
+      // Tu meta = 100; cada hora que falta en promedio resta 25.
+      puntos: Math.round(Math.min(100, Math.max(0, 100 - (Math.max(0, metas().suenoMin - media) / 60) * 25))),
       texto: `${Math.floor(Math.round(media) / 60)} h ${String(Math.round(media) % 60).padStart(2, "0")} min promedio en ${semana.length} noches`,
     });
   }

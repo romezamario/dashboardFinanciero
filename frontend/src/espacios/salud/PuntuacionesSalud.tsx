@@ -5,10 +5,10 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { DISPARO_TOOLTIP, fechaHumana, fechaLarga, movimientoReducido } from "./experiencia";
 import { Caja, Vacio } from "./GraficasSalud";
 import { AMARILLO_AVISO, EJE, fechaCorta } from "./formatoSalud";
-import { FORMULA_RECUPERACION, nocheSinSenales, recuperacion } from "./indicadores";
+import { formulaRecuperacion, nocheSinSenales, recuperacion } from "./indicadores";
 import {
-  FORMULA_ACTIVIDAD,
-  FORMULA_SUENO,
+  formulaActividad,
+  formulaSueno,
   ejeHistorial,
   historialPuntuaciones,
   promedioPorSemana,
@@ -239,9 +239,9 @@ export function PuntuacionesHoy({ dias, hoy, fecha }: { dias: readonly DiaSalud[
             la puntuación es su promedio ponderado (el % es el peso). Si a una noche o a un día le falta un dato, ese componente no
             cuenta y los demás se reparten su peso. 70 o más = bien (verde), 50–69 = regular (amarillo), menos de 50 = bajo (rojo).
           </p>
-          <Formula titulo="Sueño" filas={FORMULA_SUENO} />
-          <Formula titulo="Recuperación (necesita al menos HRV, FC en reposo o temperatura con 3 noches de base)" filas={FORMULA_RECUPERACION} />
-          <Formula titulo="Actividad (el día en curso va subiendo)" filas={FORMULA_ACTIVIDAD} />
+          <Formula titulo="Sueño" filas={formulaSueno()} />
+          <Formula titulo="Recuperación (necesita al menos HRV, FC en reposo o temperatura con 3 noches de base)" filas={formulaRecuperacion()} />
+          <Formula titulo="Actividad (el día en curso va subiendo)" filas={formulaActividad()} />
         </div>
       </details>
     </div>

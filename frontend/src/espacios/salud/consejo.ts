@@ -3,7 +3,8 @@
 // con las mismas líneas base que las tendencias (promedio ± 1 desviación de
 // los 30 días anteriores, ≥ 3 datos). Probadas en consejo.test.ts.
 import type { DiaEstres } from "./indicadores";
-import { META_PASOS, minutosDesde18 } from "./puntuaciones";
+import { minutosDesde18 } from "./puntuaciones";
+import { metas, textoHorasMeta } from "./metas";
 import { minutosDormido, num, restarDias, tendencia, type DiaSalud } from "./salud";
 
 export type EstadoNormal = "bajo" | "normal" | "alto";
@@ -114,7 +115,7 @@ export function vsNormal(dias: readonly DiaSalud[], fecha?: string): FilaNormal[
   filas.sort((a, b) => rango(a) - rango(b));
   const pasos = num(dia.actividad?.steps);
   if (pasos !== null) {
-    const llego = pasos >= META_PASOS;
+    const llego = pasos >= metas().pasos;
     filas.push({
       clave: "pasos",
       nombre: "Pasos",
@@ -122,7 +123,7 @@ export function vsNormal(dias: readonly DiaSalud[], fecha?: string): FilaNormal[
       estado: llego ? "normal" : "bajo",
       nivel: null,
       tono: llego ? "bueno" : "neutro",
-      detalle: `de ${META_PASOS.toLocaleString("es-MX")}`,
+      detalle: `de ${metas().pasos.toLocaleString("es-MX")}`,
       rango: null,
       banda: null,
     });
@@ -132,8 +133,9 @@ export function vsNormal(dias: readonly DiaSalud[], fecha?: string): FilaNormal[
 
 // ------------------------------------------------------------- para hoy
 
-/** Menos de esto cuenta como noche corta. */
-export const NOCHE_CORTA_MIN = 7 * 60;
+/** Menos de esto cuenta como noche corta: una hora menos que tu meta de sueño
+ * (7 h con la meta de siempre, 8 h). */
+export const nocheCortaMin = () => metas().suenoMin - 60;
 /** Grados sobre tu base que ya vale la pena notar (como el aviso de Oura). */
 export const TEMP_ALTA_C = 0.5;
 /** % del tiempo en reposo con estrés desde el que se menciona. */
@@ -195,9 +197,9 @@ export function paraHoy(dias: readonly DiaSalud[], estres: readonly DiaEstres[],
     cansado = true;
   }
   const ultimas = hasta.filter((d) => d.fecha > restarDias(fecha, 3)).map((d) => minutosDormido(d.noche)).filter((m): m is number => m !== null);
-  const cortas = ultimas.filter((m) => m < NOCHE_CORTA_MIN).length;
+  const cortas = ultimas.filter((m) => m < nocheCortaMin()).length;
   const pocoSueno = cortas >= 2;
-  if (pocoSueno) motivos.push(`llevas ${cortas} de las últimas ${ultimas.length} noches con menos de 7 h`);
+  if (pocoSueno) motivos.push(`llevas ${cortas} de las últimas ${ultimas.length} noches con menos de ${textoHorasMeta(nocheCortaMin())}`);
   const ayer = estres.find((e) => e.fecha === restarDias(fecha, 1));
   if (ayer) {
     const juzgado = ayer.minutos.estres + ayer.minutos.normal + ayer.minutos.recuperacion;

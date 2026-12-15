@@ -17,6 +17,17 @@ insert into salud.oura_sincronizaciones (serial, bateria_pct, resultado, mensaje
 insert into salud.viajes (lugar, desde) values ('Las Vegas', '2026-11-09');
 insert into salud.ejercicio_etiquetas (inicio, fin, fecha, tipo) values (1000, 2000, '2026-11-10', 'correr');
 insert into salud.sensaciones (fecha, sensacion) values ('2026-11-10', 'cansado');
+insert into salud.etiquetas_dia (fecha, etiquetas) values ('2026-11-10', array['alcohol', 'cena_tarde']);
+insert into salud.consejos_respuesta (fecha, tono, texto, sirvio) values ('2026-11-10', 'descansa', 'Mejor un día tranquilo', true);
+insert into salud.metas (sueno_min, pasos) values (450, 10000);
+do $$
+begin
+  begin
+    insert into salud.etiquetas_dia (fecha, etiquetas) values ('2026-11-11', array['Alcohol!']);
+    raise exception 'FALLO: etiquetas_dia aceptó una etiqueta inválida';
+  exception when check_violation then null;
+  end;
+end $$;
 
 do $$
 begin
@@ -40,7 +51,8 @@ begin
   select (select count(*) from salud.resumen_diario) + (select count(*) from salud.resumen_ligero)
        + (select count(*) from salud.oura_anillos) + (select count(*) from salud.oura_sincronizaciones)
        + (select count(*) from salud.viajes) + (select count(*) from salud.ejercicio_etiquetas)
-       + (select count(*) from salud.sensaciones)
+       + (select count(*) from salud.sensaciones) + (select count(*) from salud.etiquetas_dia)
+       + (select count(*) from salud.consejos_respuesta) + (select count(*) from salud.metas)
     into n;
   if n <> 0 then raise exception 'FALLO: B ve % filas de salud de A', n; end if;
   update salud.resumen_diario set datos = '{}';
@@ -55,6 +67,12 @@ begin
   update salud.sensaciones set sensacion = 'energia';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FALLO: B cambió cómo se sintió A'; end if;
+  update salud.metas set pasos = 1000;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLO: B cambió las metas de A'; end if;
+  delete from salud.etiquetas_dia;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLO: B borró las etiquetas de A'; end if;
 end $$;
 do $$
 begin

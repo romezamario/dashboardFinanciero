@@ -2,7 +2,7 @@
 // "Aplica todas las mejoras"): "Para hoy", "vs. tu normal", la tira de la
 // semana, el resumen de la noche y las tarjetas de tendencia que se abren.
 import { useMemo, useState, type ReactNode } from "react";
-import { contarFueraDeNormal, nivelContraBanda, paraHoy, unirMotivos, vsNormal, type FilaNormal, type TonoConsejo } from "./consejo";
+import { contarFueraDeNormal, nivelContraBanda, paraHoy, unirMotivos, vsNormal, type Consejo, type FilaNormal, type TonoConsejo } from "./consejo";
 import { decimalFijo1, decimalFijo2, entero } from "../../lib/formato";
 import type { DiaEstres } from "./indicadores";
 import { minutosDormido, tendencia, type DiaSalud } from "./salud";
@@ -10,7 +10,7 @@ import { EFICIENCIA_BUENA, EFICIENCIA_REGULAR, esTelefono, fechaHumana, nivelEfi
 import { AMARILLO_AVISO, horasMin } from "./formatoSalud";
 import { hoyIso } from "../../lib/fechas";
 import { actividadDelDia, META_SEMANAL_MIN } from "./ejercicio";
-import { META_PASOS } from "./puntuaciones";
+import { metas } from "./metas";
 
 // ------------------------------------------------------------- para hoy
 
@@ -28,12 +28,15 @@ export function ParaHoy({
   fecha,
   onPorque,
   className = "",
+  pie,
 }: {
   dias: readonly DiaSalud[];
   estres: readonly DiaEstres[];
   fecha: string;
   onPorque?: () => void;
   className?: string;
+  /** Debajo del consejo: "¿Te sirvió?" (ronda 5). */
+  pie?: (c: Consejo) => ReactNode;
 }) {
   const c = useMemo(() => paraHoy(dias, estres, fecha), [dias, estres, fecha]);
   const fuera = useMemo(() => contarFueraDeNormal(vsNormal(dias, fecha)), [dias, fecha]);
@@ -56,6 +59,7 @@ export function ParaHoy({
           {unirMotivos(c.motivos)}
         </p>
       )}
+      {pie?.(c)}
     </section>
   );
 }
@@ -369,10 +373,10 @@ export function ActividadHoy({ dias, hoy }: { dias: readonly DiaSalud[]; hoy: st
           <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
             {a.pasos !== null ? entero.format(a.pasos) : "—"}{" "}
             <span className="text-xs font-normal" style={{ color: "var(--text-muted)" }}>
-              de {entero.format(META_PASOS)}
+              de {entero.format(metas().pasos)}
             </span>
           </p>
-          {a.pasos !== null && <Barra valor={a.pasos} meta={META_PASOS} color={a.pasos >= META_PASOS ? "var(--status-good)" : "var(--series-1)"} />}
+          {a.pasos !== null && <Barra valor={a.pasos} meta={metas().pasos} color={a.pasos >= metas().pasos ? "var(--status-good)" : "var(--series-1)"} />}
           <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
             {[a.kcal !== null ? `${entero.format(a.kcal)} kcal activas` : null, a.minutosEjercicio ? `${a.minutosEjercicio} min de ejercicio` : "sin ejercicio detectado"].filter(Boolean).join(" · ")}
           </p>

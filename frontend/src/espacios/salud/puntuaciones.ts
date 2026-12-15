@@ -3,9 +3,10 @@
 // lo que el colector ya sube por día (noche, actividad, ejercicio) y con TUS
 // líneas base; no son las de Oura (sin membresía ni API). La recuperación vive
 // en indicadores.ts (`recuperacion`) y usa la de sueño de aquí. Fórmulas
-// explicadas en el panel (PuntuacionesSalud.tsx) con FORMULA_*.
+// explicadas en el panel (PuntuacionesSalud.tsx) con formulaSueno() / formulaActividad().
 import { minutosDormido, num, restarDias, type DiaSalud, type Noche } from "./salud";
 import { META_SEMANAL_MIN } from "./ejercicio";
+import { METAS_POR_DEFECTO, metas, textoHorasMeta } from "./metas";
 
 export type NivelPuntuacion = "bien" | "regular" | "bajo";
 
@@ -46,8 +47,9 @@ function combinar(fecha: string, componentes: Componente[]): Puntuacion | null {
 
 // ------------------------------------------------------------------ sueño
 
-/** Lo que necesitas dormir (meta del dashboard). */
-export const META_SUENO_MIN = 480;
+/** Lo que necesitas dormir por defecto; la meta en uso es `metas().suenoMin`
+ * (editable desde la ronda 5, metas.ts). */
+export const META_SUENO_MIN = METAS_POR_DEFECTO.suenoMin;
 /** Metas de fases (minutos): ~1.5 h de profundo y ~1 h 40 min de REM en 8 h. */
 export const META_PROFUNDO_MIN = 90;
 export const META_REM_MIN = 100;
@@ -74,8 +76,9 @@ function minutosFase(n: Noche, pct: number | null | undefined): number | null {
   return cama === null || p === null ? null : Math.round((cama * 60 * p) / 100);
 }
 
-export const FORMULA_SUENO: readonly { nombre: string; peso: number; regla: string }[] = [
-  { nombre: "Duración", peso: 30, regla: "8 h = 100; cada hora que falta resta 20 (7 h = 80, 6 h = 60)." },
+/** Reglas de la puntuación de sueño (el texto de "Duración" sigue tu meta). */
+export const formulaSueno = (): readonly { nombre: string; peso: number; regla: string }[] => [
+  { nombre: "Duración", peso: 30, regla: `Tu meta (${textoHorasMeta(metas().suenoMin)}) = 100; cada hora que falta resta 20.` },
   { nombre: "Eficiencia", peso: 15, regla: "Tiempo dormido / tiempo en cama: 90 % o más = 100, cada punto menos resta 4 (80 % = 60)." },
   { nombre: "Profundo", peso: 12.5, regla: "1 h 30 min o más = 100; menos, proporcional." },
   { nombre: "REM", peso: 12.5, regla: "1 h 40 min o más = 100; menos, proporcional." },
@@ -93,14 +96,14 @@ export function puntuacionSueno(dias: readonly DiaSalud[], fecha?: string): Punt
   const dormido = minutosDormido(n);
   if (!hoy || !n || dormido === null) return null;
   const c: Componente[] = [];
-  const peso = (nombre: string) => FORMULA_SUENO.find((f) => f.nombre === nombre)!.peso;
+  const peso = (nombre: string) => formulaSueno().find((f) => f.nombre === nombre)!.peso;
 
   c.push({
     clave: "duracion",
     nombre: "Duración",
     peso: peso("Duración"),
-    puntos: acotar(100 - (Math.max(0, META_SUENO_MIN - dormido) / 60) * 20),
-    texto: `${hm(dormido)} de 8 h`,
+    puntos: acotar(100 - (Math.max(0, metas().suenoMin - dormido) / 60) * 20),
+    texto: `${hm(dormido)} de ${textoHorasMeta(metas().suenoMin)}`,
   });
   const ef = num(n.efficiency);
   if (ef !== null) c.push({ clave: "eficiencia", nombre: "Eficiencia", peso: peso("Eficiencia"), puntos: acotar(100 - Math.max(0, 90 - ef) * 4), texto: `${Math.round(ef)} %` });
@@ -148,20 +151,20 @@ export function puntuacionSueno(dias: readonly DiaSalud[], fecha?: string): Punt
 
 // ------------------------------------------------------------- actividad
 
-/** Pasos al día que valen 100 en "Pasos". */
-export const META_PASOS = 8000;
+/** Pasos al día por defecto; la meta en uso es `metas().pasos` (metas.ts). */
+export const META_PASOS = METAS_POR_DEFECTO.pasos;
 /** Días anteriores para tu normal de calorías activas. */
 const DIAS_NORMAL_KCAL = 30;
 const MINIMO_DIAS_KCAL = 5;
 
-export const FORMULA_ACTIVIDAD: readonly { nombre: string; peso: number; regla: string }[] = [
-  { nombre: "Pasos", peso: 30, regla: "8,000 pasos o más = 100; menos, proporcional." },
+export const formulaActividad = (): readonly { nombre: string; peso: number; regla: string }[] => [
+  { nombre: "Pasos", peso: 30, regla: `Tu meta (${metas().pasos.toLocaleString("es-MX")} pasos) o más = 100; menos, proporcional.` },
   { nombre: "Calorías activas", peso: 20, regla: "Vs. TU mediana de los 30 días anteriores: igual = 80, 20 % arriba = 100, la mitad = 30." },
   { nombre: "Frecuencia", peso: 25, regla: "Días con ejercicio en los últimos 7: 3 o más = 100, 2 = 75, 1 = 45, ninguno = 10." },
   { nombre: "Volumen", peso: 25, regla: "Minutos de ejercicio en 7 días (un vigoroso vale 2) vs. los 150 de la OMS: proporcional." },
 ];
 
-const pesoActividad = (nombre: string) => FORMULA_ACTIVIDAD.find((f) => f.nombre === nombre)!.peso;
+const pesoActividad = (nombre: string) => formulaActividad().find((f) => f.nombre === nombre)!.peso;
 const PUNTOS_FRECUENCIA = [10, 45, 75, 100];
 
 /** Puntuación de actividad del día `fecha` (por defecto el último con
@@ -178,8 +181,8 @@ export function puntuacionActividad(dias: readonly DiaSalud[], fecha?: string): 
       clave: "pasos",
       nombre: "Pasos",
       peso: pesoActividad("Pasos"),
-      puntos: acotar((pasos / META_PASOS) * 100),
-      texto: `${pasos.toLocaleString("es-MX")} de ${META_PASOS.toLocaleString("es-MX")}`,
+      puntos: acotar((pasos / metas().pasos) * 100),
+      texto: `${pasos.toLocaleString("es-MX")} de ${metas().pasos.toLocaleString("es-MX")}`,
     });
   const kcal = num(hoy.actividad?.active_kcal);
   const previas = dias

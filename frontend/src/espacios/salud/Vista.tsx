@@ -18,7 +18,13 @@ import { ComoTeSientes, ComparativaSensaciones } from "./SensacionesSalud";
 import { borrarSensacion, diaSinAnotar, guardarSensacion, obtenerSensaciones, type RegistroSensacion } from "./sensaciones";
 import { celdasHR } from "./salud";
 import { diasConTemperatura } from "./indicadores";
-import { esTelefono, fechaHumana, periodoInicial } from "./experiencia";
+import { esTelefono, fechaHumana, nocheEnCamino, periodoInicial } from "./experiencia";
+import { AvisoNocheEnCamino, EfectosEtiquetas, EtiquetasDelDia, LineaLogros, MetasSalud, ResumenTeSirvio, TeSirvio } from "./AnotacionesSalud";
+import { guardarEtiquetas, obtenerEtiquetas, type RegistroEtiquetas } from "./etiquetas";
+import { borrarRespuestaConsejo, guardarRespuestaConsejo, obtenerRespuestasConsejo, type RespuestaConsejo } from "./respuestasConsejo";
+import { borrarMetas, fijarMetas, guardarMetas, metas, obtenerMetas, textoHorasMeta, type Metas } from "./metas";
+import { logrosDelDia } from "./logros";
+import { unirMotivos } from "./consejo";
 import { PESTANAS, pestanaAlTocarGrupo, grupoDe, type Grupo, type Pestana } from "./navegacion";
 import { Segmentado } from "../../components/Segmentado";
 import type { PropsEspacio } from "../../lib/espacios";
@@ -132,9 +138,12 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
     obtenerBateria()
       .then((b) => vigente && setBateria(b))
       .catch(() => vigente && setBateria(null));
-    Promise.all([obtenerDiasSalud(), obtenerUltimaSubida()])
-      .then(([d, s]) => {
+    // Las metas (ronda 5) se fijan antes de los días: todo lo que se calcula con
+    // ellos ya las usa. Sin la migración, quedan las de siempre.
+    Promise.all([obtenerDiasSalud(), obtenerUltimaSubida(), obtenerMetas().catch(() => null)])
+      .then(([d, s, m]) => {
         if (!vigente) return;
+        fijarMetas(m);
         setDias(d);
         setUltimaSubida(s);
       })
@@ -180,6 +189,50 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
       vigente = false;
     };
   }, [intento]);
+  // Etiquetas del día y "¿Te sirvió?" (ronda 5). Sin la migración, vacíos.
+  const [etiquetasDia, setEtiquetasDia] = useState<RegistroEtiquetas[]>([]);
+  const [respuestas, setRespuestas] = useState<RespuestaConsejo[]>([]);
+  useEffect(() => {
+    let vigente = true;
+    obtenerEtiquetas()
+      .then((r) => vigente && setEtiquetasDia(r))
+      .catch(() => vigente && setEtiquetasDia([]));
+    obtenerRespuestasConsejo()
+      .then((r) => vigente && setRespuestas(r))
+      .catch(() => vigente && setRespuestas([]));
+    return () => {
+      vigente = false;
+    };
+  }, [intento]);
+  const guardarEtiquetasDia = async (r: RegistroEtiquetas) => {
+    await guardarEtiquetas(r);
+    setEtiquetasDia((v) => [...v.filter((x) => x.fecha !== r.fecha), ...(r.etiquetas.length ? [r] : [])].sort((a, b) => a.fecha.localeCompare(b.fecha)));
+  };
+  const guardarRespuesta = async (r: RespuestaConsejo) => {
+    await guardarRespuestaConsejo(r);
+    setRespuestas((v) => [...v.filter((x) => x.fecha !== r.fecha), r].sort((a, b) => a.fecha.localeCompare(b.fecha)));
+  };
+  const borrarRespuesta = async (fecha: string) => {
+    await borrarRespuestaConsejo(fecha);
+    setRespuestas((v) => v.filter((x) => x.fecha !== fecha));
+  };
+  // Cambiar las metas: se fijan y los días cambian de identidad para que todo
+  // lo memorizado se vuelva a calcular con ellas.
+  const [, setVersionMetas] = useState(0);
+  const aplicarMetas = (m: Metas | null) => {
+    fijarMetas(m);
+    setVersionMetas((n) => n + 1);
+    setDias((d) => (d ? [...d] : d));
+  };
+  const cambiarMetas = async (m: Metas) => {
+    await guardarMetas(m);
+    aplicarMetas(m);
+  };
+  const restablecerMetas = async () => {
+    await borrarMetas();
+    aplicarMetas(null);
+  };
+
   const guardarSentir = async (r: RegistroSensacion) => {
     await guardarSensacion(r);
     setSensaciones((v) => [...v.filter((x) => x.fecha !== r.fecha), r].sort((a, b) => a.fecha.localeCompare(b.fecha)));
@@ -214,6 +267,21 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
   const fechasNoches = useMemo(() => conNoche.map((d) => d.fecha), [conNoche]);
   const fechasDias = useMemo(() => (dias ?? []).map((d) => d.fecha), [dias]);
   const diaHoyElegido = diaHoy && fechasDias.includes(diaHoy) ? diaHoy : (fechasDias.at(-1) ?? hoy);
+  // Récords y rachas del día de Hoy, y el aviso de la noche que aún no llega (ronda 5).
+  const logrosHoy = useMemo(() => (dias ? logrosDelDia(dias, diaHoyElegido, hoy) : []), [dias, diaHoyElegido, hoy]);
+  const ahora = new Date();
+  const enCamino = dias && diaHoyElegido >= (fechasDias.at(-1) ?? hoy) ? nocheEnCamino(dias, hoy, ultimaSubida, ahora.getTime(), ahora.getHours()) : null;
+  const pieParaHoy = (c: { tono: RespuestaConsejo["tono"]; accion: string; motivos: string[] }) => (
+    <TeSirvio
+      key={diaHoyElegido}
+      fecha={diaHoyElegido}
+      tono={c.tono}
+      texto={`${c.accion} ${unirMotivos(c.motivos)}`}
+      respuesta={respuestas.find((r) => r.fecha === diaHoyElegido)}
+      onGuardar={guardarRespuesta}
+      onBorrar={borrarRespuesta}
+    />
+  );
   const cargandoDetalle = !!fechaLigera && !(fechaLigera in completas);
 
   const tendencias = pestana === "sueno" || pestana === "corazon" || pestana === "temperatura" || pestana === "actividad";
@@ -315,13 +383,20 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
               <>
                 <AvisoResumenListo hoy={hoy} onVer={() => cambiarPestana("semana")} />
                 {/* Escritorio: "Para hoy" a todo lo ancho, arriba de las dos columnas (ronda 4). */}
-                <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} onPorque={verPorque} className="hidden lg:block" />
+                <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} onPorque={verPorque} className="hidden lg:block" pie={pieParaHoy} />
                 <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 lg:items-start">
                   <div className="space-y-4 sm:space-y-6">
                     <Panel titulo="Tu día" nota="Puntuaciones de 0 a 100 calculadas con tus datos del anillo y tus líneas base (no son las de Oura). Desliza a los lados para ver otro día.">
                       <SelectorDia fechas={fechasDias} valor={diaHoyElegido} onCambiar={setDiaHoy} hoy={hoy}>
                         <div className="mt-2">
+                          {enCamino && (
+                            <AvisoNocheEnCamino
+                              texto={enCamino.texto}
+                              onVerAnterior={enCamino.anterior && enCamino.anterior !== diaHoyElegido ? () => setDiaHoy(enCamino.anterior) : undefined}
+                            />
+                          )}
                           <PuntuacionesHoy dias={dias} hoy={hoy} fecha={diaHoyElegido} />
+                          <LineaLogros logros={logrosHoy} className="mt-2" />
                           <ComoTeSientes
                             key={diaHoyElegido}
                             fecha={diaHoyElegido}
@@ -332,10 +407,16 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
                             registros={sensaciones}
                             ayer={diaHoyElegido === hoy ? diaSinAnotar(dias, sensaciones, diaHoyElegido) : null}
                           />
+                          <EtiquetasDelDia
+                            key={`etiquetas-${diaHoyElegido}`}
+                            fecha={diaHoyElegido}
+                            registro={etiquetasDia.find((r) => r.fecha === diaHoyElegido)}
+                            onGuardar={guardarEtiquetasDia}
+                          />
                         </div>
                       </SelectorDia>
                     </Panel>
-                    <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} onPorque={verPorque} className="lg:hidden" />
+                    <ParaHoy dias={dias} estres={estres} fecha={diaHoyElegido} onPorque={verPorque} className="lg:hidden" pie={pieParaHoy} />
                   </div>
                   <div id="vs-normal" className="scroll-mt-16">
                   <Panel titulo="vs. tu normal" nota="Cada valor del día contra tu rango normal: tu promedio ± 1 desviación de los 30 días anteriores (hace falta 3 noches o más).">
@@ -378,12 +459,22 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
               </Panel>
             )}
 
-            {pestana === "mas" && <MenuMas onCambiar={cambiarPestana} />}
+            {pestana === "mas" && (
+              <MenuMas onCambiar={cambiarPestana}>
+                <MetasSalud onGuardar={cambiarMetas} onRestablecer={restablecerMetas} />
+              </MenuMas>
+            )}
 
             {pestana === "relaciones" && (
               <>
                 <Panel titulo="Cómo te sentiste vs. tus puntuaciones" nota="Lo que anotas en Hoy (con energía, normal o cansado) contra tus puntuaciones de ese día. Sirve para saber si las fórmulas aciertan y afinarlas.">
                   <ComparativaSensaciones dias={dias} registros={sensaciones} />
+                </Panel>
+                <Panel titulo="Lo que anotas vs. tu noche siguiente" nota="Promedio de la noche que sigue a los días con cada etiqueta contra la de los días sin ella (últimos 90 días). Hacen falta 3 días con la etiqueta. Son asociaciones, no causas.">
+                  <EfectosEtiquetas dias={dias} registros={etiquetasDia} hoy={hoy} />
+                </Panel>
+                <Panel titulo="¿Para hoy te sirvió?" nota={'Tus respuestas al pie de "Para hoy". Si un tipo de día casi nunca te sirve, hay que afinar esas reglas.'}>
+                  <ResumenTeSirvio respuestas={respuestas} />
                 </Panel>
                 <RelacionesSalud dias={dias} estres={estres} diasViaje={diasViaje} />
               </>
@@ -442,7 +533,7 @@ export default function Salud({ onIrAInicio }: PropsEspacio) {
 
             {pestana === "sueno" && (
               <>
-                <Panel titulo="Sueño por noche (meta 8 h) y deuda acumulada">
+                <Panel titulo={`Sueño por noche (meta ${textoHorasMeta(metas().suenoMin)}) y deuda acumulada`}>
                   <FasesPorNoche dias={enPeriodo} />
                 </Panel>
                 <Panel titulo="Horario de sueño (hora de dormir → despertar)">

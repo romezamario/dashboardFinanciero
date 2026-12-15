@@ -51,6 +51,7 @@ import { estadoNoche } from "./indicadores";
 import { DISPARO_TOOLTIP, EFICIENCIA_BUENA, EFICIENCIA_REGULAR, nivelEficiencia, type NivelEficiencia } from "./experiencia";
 import { AMARILLO_AVISO, EJE, fechaCorta, horaDe, horasMin } from "./formatoSalud";
 import { hoyIso } from "../../lib/fechas";
+import { metas, textoHorasMeta } from "./metas";
 
 /** Marcas de eje cada 2 h (en minutos) que cubren el máximo. */
 const marcasHoras = (max: number) => Array.from({ length: Math.max(2, Math.ceil(max / 120) + 1) }, (_, i) => i * 120);
@@ -407,8 +408,8 @@ export function FasesPorNoche({ dias }: { dias: readonly DiaSalud[] }) {
           <BarChart data={datos} margin={{ top: 4, right: 28, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} stroke="var(--gridline)" />
             <XAxis dataKey="fecha" tickFormatter={fechaCorta} tick={EJE} axisLine={false} tickLine={false} />
-            <YAxis ticks={marcasHoras(Math.max(480, ...datos.map((d) => d.profundo + d.ligero + d.rem + d.despierto)))} tickFormatter={ejeHoras} tick={EJE} axisLine={false} tickLine={false} />
-            <ReferenceLine y={480} stroke="var(--baseline)" strokeDasharray="4 4" label={{ value: "8 h", position: "right", fill: "var(--text-muted)", fontSize: 11 }} />
+            <YAxis ticks={marcasHoras(Math.max(metas().suenoMin, ...datos.map((d) => d.profundo + d.ligero + d.rem + d.despierto)))} tickFormatter={ejeHoras} tick={EJE} axisLine={false} tickLine={false} />
+            <ReferenceLine y={metas().suenoMin} stroke="var(--baseline)" strokeDasharray="4 4" label={{ value: textoHorasMeta(metas().suenoMin), position: "right", fill: "var(--text-muted)", fontSize: 11 }} />
             <Tooltip trigger={DISPARO_TOOLTIP}
               cursor={{ fill: "var(--gridline)", opacity: 0.4 }}
               content={({ active, payload }) => {
