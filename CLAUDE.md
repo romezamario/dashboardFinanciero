@@ -253,6 +253,10 @@ gap, pendiente = after `ultimo_evento_unix`, sin_info = day uploaded by a pre-v6
 Drawing in `PanelColector.tsx` (+ battery card). `VERSION_COLECTOR_ESPERADA` = 6. Checked in Playwright with mocked Supabase
 (1200 light / 390 dark, no overflow).
 
+**SpO2 on the Gen3 (2026-12-15, Mario: "el dato de SpO2 sigue sin aparecer")**: the ring was measuring it all along, but
+oura.exe's summary only reads the Gen4 event, so `noche.spo2_mean` came empty for ring nights (app-history nights had it). Oura collector
+v7 computes it from `spo2_event` (+ `spo2_min`, p5); `VERSION_COLECTOR_ESPERADA` = 7. No front change: Temperatura y respiración
+already draws `noche.spo2_mean`.
 **Oura app history (2026-11-19, Mario: "la data para el 4 está en la carpeta de dataoura")**: the oura repo's
 `colector/importar_oura_app.py` turns the Oura app's CSV export (2025-01-31 → 2026-11-08, before the ring was read by
 Bluetooth) into `resumen_diario` rows with **`fuente = 'oura_app'`**, same `datos` shape as the collector plus
