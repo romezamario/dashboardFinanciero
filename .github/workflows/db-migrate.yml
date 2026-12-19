@@ -15,7 +15,7 @@ jobs:
   migrate:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: supabase/setup-cli@v3
         with:
@@ -83,7 +83,7 @@ jobs:
       # Las migraciones del espacio Tareas viven en su repo (romezamario/Tareas);
       # se copian a supabase/espacios/tareas/ y las aplica aplicar.sh como las demás.
       - name: Traer Tareas
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: romezamario/Tareas
           token: ${{ secrets.TOKEN_AGENTE }}
